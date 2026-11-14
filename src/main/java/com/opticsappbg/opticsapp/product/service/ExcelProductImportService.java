@@ -110,22 +110,22 @@ public class ExcelProductImportService {
                             "sizeordiameter", "diameter", "size"
                     );
 
-                    BigDecimal sph = getDecimal(
+                    BigDecimal sph = getCharacteristic(
                             row, headers, formatter, evaluator,
                             "sph", "сфера", "сферa"
                     );
 
-                    BigDecimal cyl = getDecimal(
+                    BigDecimal cyl = getCharacteristic(
                             row, headers, formatter, evaluator,
                             "cyl", "цилиндър"
                     );
 
-                    BigDecimal addPower = getDecimal(
+                    BigDecimal addPower = getCharacteristic(
                             row, headers, formatter, evaluator,
                             "add", "addpower", "ад", "добавка"
                     );
 
-                    BigDecimal prism = getDecimal(
+                    BigDecimal prism = getCharacteristic(
                             row, headers, formatter, evaluator,
                             "призма", "prism"
                     );
@@ -576,6 +576,24 @@ public class ExcelProductImportService {
                     "Невалидна числова стойност: " + value
             );
         }
+    }
+
+    private BigDecimal getCharacteristic(
+            Row row,
+            Map<String, Integer> headers,
+            DataFormatter formatter,
+            FormulaEvaluator evaluator,
+            String... aliases) {
+
+        // Ако колоната липсва във файла, не променяме стойността.
+        if (findColumn(headers, aliases) == null) {
+            return null;
+        }
+
+        // Ако колоната съществува, но клетката е празна, записваме 0.
+        return zeroIfNull(
+                getDecimal(row, headers, formatter, evaluator, aliases)
+        );
     }
 
     private ProductCategory parseCategory(String value) {

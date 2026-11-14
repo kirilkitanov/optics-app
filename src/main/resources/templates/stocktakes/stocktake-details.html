@@ -1,0 +1,145 @@
+
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Складова ревизия</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+
+<body>
+
+<div class="app-wrapper">
+
+    <div th:replace="~{header :: header-fragment}"></div>
+
+    <div class="main-container">
+
+        <div th:replace="~{sidebar :: sidebar-fragment}"></div>
+
+        <section class="content">
+
+            <div class="content-header">
+                <div class="orders-title-search">
+                    <h1 class="page-title-blue">
+                        Складова ревизия №<span th:text="${stocktake.id}"></span>
+                    </h1>
+                </div>
+
+                <div style="display: flex; gap: 10px;">
+                    <a th:href="@{/stocktakes/{id}/export(id=${stocktake.id})}"
+                       class="btn-new-order">
+                        Изтегли Excel
+                    </a>
+
+                    <a th:href="@{/stocktakes}" class="btn-new-order">
+                        Назад към архива
+                    </a>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+
+                <p>
+                    <strong>Създадена на:</strong>
+                    <span th:text="${#temporals.format(stocktake.createdOn, 'dd.MM.yyyy HH:mm')}"></span>
+                </p>
+
+                <p>
+                    <strong>Създал:</strong>
+                    <span th:text="${stocktake.createdBy.username}"></span>
+                </p>
+
+                <p>
+                    <strong>Последен импорт:</strong>
+                    <span th:text="${stocktake.importedOn != null
+                        ? #temporals.format(stocktake.importedOn, 'dd.MM.yyyy HH:mm')
+                        : 'Няма'}"></span>
+                </p>
+
+            </div>
+
+            <div class="table-container orders-table">
+
+                <table>
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Категория</th>
+                        <th>Продукт</th>
+                        <th>Баркод</th>
+                        <th>Размер / Ф</th>
+                        <th>Sph / Cyl / Add / prism</th>
+                        <th>Начална наличност</th>
+                        <th>Преброено количество</th>
+                        <th>Разлика</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+
+                    <tr th:each="item : ${stocktake.items}">
+
+                        <td th:text="${item.product.id}"></td>
+
+                        <td th:text="${item.product.category != null
+                            ? item.product.category.displayName
+                            : '—'}"></td>
+
+                        <td style="white-space: nowrap;">
+                            <span th:text="${item.product.brand}"></span>
+                            <span th:text="' ' + ${item.product.model}"></span>
+                        </td>
+
+                        <td th:text="${item.product.barcode}"></td>
+
+                        <td th:text="${item.product.sizeOrDiameter}"></td>
+
+                        <td style="white-space: nowrap;">
+                            <span th:text="'sph: ' + ${item.product.sph}"></span>
+
+                            <span th:if="${item.product.cyl != null
+        and item.product.cyl.compareTo(T(java.math.BigDecimal).ZERO) != 0}"
+                                  th:text="' cyl: ' + ${item.product.cyl}"></span>
+
+                            <span th:if="${item.product.addPower != null
+        and item.product.addPower.compareTo(T(java.math.BigDecimal).ZERO) != 0}"
+                                  th:text="' add: ' + ${item.product.addPower}"></span>
+
+                            <span th:if="${item.product.prism != null
+        and item.product.prism.compareTo(T(java.math.BigDecimal).ZERO) != 0}"
+                                  th:text="' prism: ' + ${item.product.prism}"></span>
+                        </td>
+
+                        <td th:text="${item.initialQuantity}"></td>
+
+                        <td th:text="${item.countedQuantity != null
+                            ? item.countedQuantity
+                            : '—'}"></td>
+
+                        <td th:text="${item.countedQuantity != null
+                            ? item.countedQuantity - item.initialQuantity
+                            : '—'}"></td>
+
+                    </tr>
+
+                    <tr th:if="${#lists.isEmpty(stocktake.items)}">
+                        <td colspan="9" class="empty-table-message">
+                            Няма продукти в тази ревизия.
+                        </td>
+                    </tr>
+
+                    </tbody>
+                </table>
+
+            </div>
+
+        </section>
+
+    </div>
+</div>
+
+</body>
+</html>

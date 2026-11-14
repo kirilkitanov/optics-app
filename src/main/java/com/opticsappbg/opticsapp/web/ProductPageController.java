@@ -26,6 +26,7 @@ import com.opticsappbg.opticsapp.product.model.Product;
 import com.opticsappbg.opticsapp.product.model.ProductCategory;
 
 import java.io.IOException;
+import java.util.List;
 
 @Controller
 @RequestMapping("/products")
@@ -184,10 +185,22 @@ public class ProductPageController {
         return "redirect:/products/import";
     }
 
-    @GetMapping("/export")
-    public ResponseEntity<byte[]> exportExcel() throws IOException {
 
-        byte[] file = excelProductExportService.exportExcel();
+    @PostMapping("/export")
+    public ResponseEntity<byte[]> exportExcel(
+            @RequestBody List<Long> productIds,
+            Authentication authentication) throws IOException {
+
+        User currentUser = userService.getCurrentUser(authentication);
+
+        boolean canViewPurchasePrice =
+                currentUser.getRole() == UserRole.ADMIN
+                        || currentUser.getRole() == UserRole.OWNER;
+
+        byte[] file = excelProductExportService.exportExcel(
+                productIds,
+                canViewPurchasePrice
+        );
 
         return ResponseEntity.ok()
                 .header(

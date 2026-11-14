@@ -11,7 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -19,32 +20,59 @@ public class ExcelProductExportService {
 
     private final ProductRepository productRepository;
 
-    private static final String[] HEADERS = {
-            "Категория",
-            "Бранд",
-            "Модел",
-            "Баркод",
-            "Наличност",
-            "Размер",
-            "SPH",
-            "CYL",
-            "ADD",
-            "Призма",
-            "Доставна цена",
-            "Продажна цена",
-            "Бележка"
-    };
-
     @Transactional(readOnly = true)
-    public byte[] exportExcel() throws IOException {
-        List<Product> products = productRepository.findAll();
+    public byte[] exportExcel(
+            List<Long> productIds,
+            boolean includePurchasePrice) throws IOException {
+
+        List<Long> ids = productIds == null
+                ? List.of()
+                : productIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        Map<Long, Product> productsById =
+                productRepository.findAllById(ids)
+                        .stream()
+                        .collect(Collectors.toMap(
+                                Product::getId,
+                                product -> product
+                        ));
+
+        // Запазваме реда на продуктите от екрана.
+        List<Product> products = ids.stream()
+                .map(productsById::get)
+                .filter(Objects::nonNull)
+                .toList();
+
+        List<String> headers = new ArrayList<>(List.of(
+                "Категория",
+                "Бранд",
+                "Модел",
+                "Баркод",
+                "Наличност",
+                "Размер",
+                "SPH",
+                "CYL",
+                "ADD",
+                "Призма"
+        ));
+
+        if (includePurchasePrice) {
+            headers.add("Доставна цена");
+        }
+
+        headers.addAll(List.of(
+                "Продажна цена",
+                "Бележка"
+        ));
 
         try (Workbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
 
             Sheet sheet = workbook.createSheet("Продукти");
 
-            // Стил за заглавията
             CellStyle headerStyle = workbook.createCellStyle();
             Font headerFont = workbook.createFont();
             headerFont.setBold(true);
@@ -56,50 +84,55 @@ public class ExcelProductExportService {
 
             Row headerRow = sheet.createRow(0);
 
-            for (int i = 0; i < HEADERS.length; i++) {
+            for (int i = 0; i < headers.size(); i++) {
                 Cell cell = headerRow.createCell(i);
-                cell.setCellValue(HEADERS[i]);
+                cell.setCellValue(headers.get(i));
                 cell.setCellStyle(headerStyle);
             }
 
-            // Данни за продуктите
             int rowIndex = 1;
 
             for (Product product : products) {
                 Row row = sheet.createRow(rowIndex++);
 
-                setText(row, 0, product.getCategory() != null
-                        ? product.getCategory().getDisplayName() : null);
-                setText(row, 1, product.getBrand());
-                setText(row, 2, product.getModel());
-                setText(row, 3, product.getBarcode());
+                int column = 0;
 
-                Cell quantityCell = row.createCell(4);
+                setText(row, column++,
+                        product.getCategory() != null
+                                ? product.getCategory().getDisplayName()
+                                : null);
+
+                setText(row, column++, product.getBrand());
+                setText(row, column++, product.getModel());
+                setText(row, column++, product.getBarcode());
+
+                Cell quantityCell = row.createCell(column++);
                 if (product.getQuantity() != null) {
                     quantityCell.setCellValue(product.getQuantity());
                 }
 
-                setText(row, 5, product.getSizeOrDiameter());
-                setNumber(row, 6, product.getSph());
-                setNumber(row, 7, product.getCyl());
-                setNumber(row, 8, product.getAddPower());
-                setNumber(row, 9, product.getPrism());
-                setNumber(row, 10, product.getPurchasePrice());
-                setNumber(row, 11, product.getRetailPrice());
-                setText(row, 12, product.getNote());
+                setText(row, column++, product.getSizeOrDiameter());
+                setNumber(row, column++, product.getSph());
+                setCharacteristic(row, column++, product.getCyl());
+                setCharacteristic(row, column++, product.getAddPower());
+                setCharacteristic(row, column++, product.getPrism());
+
+                if (includePurchasePrice) {
+                    setNumber(row, column++, product.getPurchasePrice());
+                }
+
+                setNumber(row, column++, product.getRetailPrice());
+                setText(row, column, product.getNote());
             }
 
-            // Автоматична ширина на колоните
-            for (int i = 0; i < HEADERS.length; i++) {
+            for (int i = 0; i < headers.size(); i++) {
                 sheet.autoSizeColumn(i);
 
-                // Ограничаваме прекалено широките колони
                 if (sheet.getColumnWidth(i) > 15000) {
                     sheet.setColumnWidth(i, 15000);
                 }
             }
 
-            // Заглавията остават видими при скролиране
             sheet.createFreezePane(0, 1);
 
             workbook.write(outputStream);
@@ -120,6 +153,23 @@ public class ExcelProductExportService {
 
         if (value != null) {
             cell.setCellValue(value.doubleValue());
+        }
+    }
+
+    private void setCharacteristic(Row row, int columnIndex, BigDecimal value) {
+        Cell cell = row.createCell(columnIndex);
+
+        if (value != null && value.compareTo(BigDecimal.ZERO) != 0) {
+            cell.setCellValue(value.doubleValue());
+
+            CellStyle style = row.getSheet().getWorkbook().createCellStyle();
+            style.setDataFormat(
+                    row.getSheet().getWorkbook()
+                            .createDataFormat()
+                            .getFormat("0.00")
+            );
+
+            cell.setCellStyle(style);
         }
     }
 }

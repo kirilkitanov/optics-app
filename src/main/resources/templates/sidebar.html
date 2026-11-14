@@ -37,6 +37,11 @@
             Справки
         </a>
 
+        <a th:href="@{/stocktakes}"
+           th:classappend="${activeSection == 'stocktakes'} ? ' active' : ''">
+            Ревизии
+        </a>
+
         <a th:href="@{/system}"
            th:classappend="${activeSection == 'system'} ? ' active' : ''">
             Система

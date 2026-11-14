@@ -23,7 +23,11 @@
                 <div class="content-header-actions">
 
                     <a th:href="@{/products/import}" class="btn-new-order"> Импорт от Excel </a>
-                    <a th:href="@{/products/export}" class="btn-new-order"> Експорт в Excel </a>
+                    <a href="javascript:void(0)"
+                       class="btn-new-order"
+                       id="exportProductsButton">
+                        Експорт в Excel
+                    </a>
                     <a th:href="@{/products/new}" class="btn-new-order">Нов продукт</a>
                 </div>
             </div>
@@ -111,6 +115,7 @@
                                 aria-label="Филтър по добавка">
 
                         <select id="stockFilter" aria-label="Филтър по наличност">
+                            <option value="non-zero" selected>Налични и отрицателни</option>
                             <option value="all">Всички наличности</option>
                             <option value="in-stock">С наличност</option>
                             <option value="zero-stock">Нулева наличност</option>
@@ -154,13 +159,13 @@
                                     Модел
                                 </td>
 
-                                <td th:text="${product.sph != null ? product.sph : '—'}">—</td>
+                                <td th:text="${product.sph != null ? #strings.replace(#numbers.formatDecimal(product.sph, 1, 2), ',', '.') : ''}"></td>
 
-                                <td th:text="${product.cyl != null ? product.cyl : '—'}">—</td>
+                                <td th:text="${product.cyl != null and product.cyl != 0 ? #strings.replace(#numbers.formatDecimal(product.cyl, 1, 2), ',', '.') : ''}"></td>
 
-                                <td th:text="${product.addPower != null ? product.addPower : '—'}">—</td>
+                                <td th:text="${product.addPower != null and product.addPower != 0 ? #strings.replace(#numbers.formatDecimal(product.addPower, 1, 2), ',', '.') : ''}"></td>
 
-                                <td th:text="${product.prism != null ? product.prism : '—'}">—</td>
+                                <td th:text="${product.prism != null and product.prism != 0 ? #strings.replace(#numbers.formatDecimal(product.prism, 1, 2), ',', '.') : ''}"></td>
 
                                 <td th:text="${product.quantity != null ? product.quantity : 0}"
                                     th:classappend="${product.quantity != null and product.quantity < 0}
@@ -358,6 +363,8 @@
     </div>
 </div>
 
+<script th:src="@{/js/product-filters.js}"></script>
+
 <script th:inline="javascript">
     const products = /*[[${products}]]*/ [];
     const canViewPurchasePrice = /*[[${currentUser.role.name() == 'ADMIN' or currentUser.role.name() == 'OWNER'}]]*/ false;
@@ -404,6 +411,38 @@
             : value;
     }
 
+    function displayCharacteristic(value) {
+        if (value === null || value === undefined || value === '') {
+            return '—';
+        }
+
+        const number = Number(String(value).replace(',', '.'));
+
+        if (!Number.isFinite(number)) {
+            return value;
+        }
+
+        if (number === 0) {
+            return '';
+        }
+
+        return number.toFixed(2);
+    }
+
+    function displaySph(value) {
+        if (value === null || value === undefined || value === '') {
+            return '—';
+        }
+
+        const number = Number(String(value).replace(',', '.'));
+
+        if (!Number.isFinite(number)) {
+            return value;
+        }
+
+        return number.toFixed(2);
+    }
+
     function showProductDetails(productId) {
         const product = products.find(
             item => String(item.id) === String(productId)
@@ -441,19 +480,19 @@
         canViewPurchasePrice ? formatPrice(product.purchasePrice) : '—';
 
         document.getElementById('detailSize').textContent =
-            displayValue(product.sizeOrDiameter);
+            displayCharacteristic(product.sizeOrDiameter);
 
         document.getElementById('detailSph').textContent =
-            displayValue(product.sph);
+            displaySph(product.sph);
 
         document.getElementById('detailCyl').textContent =
-            displayValue(product.cyl);
+            displayCharacteristic(product.cyl);
 
         document.getElementById('detailAddPower').textContent =
-            displayValue(product.addPower);
+            displayCharacteristic(product.addPower);
 
         document.getElementById('detailPrism').textContent =
-            displayValue(product.prism);
+            displayCharacteristic(product.prism);
 
         document.getElementById('detailNote').textContent =
             product.note || 'Няма добавена бележка.';
@@ -466,251 +505,108 @@
         });
     }
 
+    const productFilters = createProductFilters({
+        products: products,
 
-    function normalizeText(value) {
-        return String(value ?? '').trim().toLocaleLowerCase('bg-BG');
-    }
+        elements: {
+            productSearch,
+            categoryFilter,
+            brandFilter,
+            modelFilter,
+            sphFilter,
+            cylFilter,
+            addFilter,
+            stockFilter
+        },
 
-    function getCategoryName(product) {
-        return product.category && product.category.displayName
-            ? product.category.displayName
-            : String(product.category ?? '');
-    }
+        onChange: function (filteredProducts) {
+            let visibleCount = 0;
 
-    function numericMatches(value, filterValue) {
-        const filter = String(filterValue ?? '').trim();
+            productRows.forEach(row => {
+                const visible = filteredProducts.some(
+                    product => String(product.id) === String(row.dataset.productId)
+                );
 
-        if (!filter) {
-            return true;
-        }
+                row.hidden = !visible;
 
-        if (value === null || value === undefined || value === '') {
-            return false;
-        }
+                if (visible) {
+                    visibleCount++;
+                }
+            });
 
-        const actualText = String(value).replace(',', '.').trim();
-        const filterText = filter.replace(',', '.').trim();
+            noSearchResults.hidden = visibleCount !== 0;
 
-        const actualNumber = Number(actualText);
-        const filterNumber = Number(filterText);
+            if (selectedProductId !== null) {
+                const selectedRow = Array.from(productRows).find(
+                    row => String(row.dataset.productId) === String(selectedProductId)
+                );
 
-        if (Number.isFinite(actualNumber) && Number.isFinite(filterNumber)) {
-            return Math.abs(actualNumber - filterNumber) < 0.000001;
-        }
-
-        return normalizeText(actualText).includes(normalizeText(filterText));
-    }
-
-
-    function populateProductFilters() {
-        updateDynamicFilters();
-    }
-
-    function matchesProduct(product, excludedFilter = null) {
-        const searchText = normalizeText(productSearch.value);
-
-        const searchableValues = [
-            getCategoryName(product),
-            product.brand,
-            product.model,
-            product.barcode,
-            product.sph,
-            product.cyl,
-            product.addPower,
-            product.prism,
-            product.sizeOrDiameter
-        ];
-
-        if (
-            excludedFilter !== 'search' &&
-            searchText &&
-            !searchableValues.some(value =>
-                normalizeText(value).includes(searchText)
-            )
-        ) {
-            return false;
-        }
-
-        if (
-            excludedFilter !== 'category' &&
-            categoryFilter.value &&
-            getCategoryName(product) !== categoryFilter.value
-        ) {
-            return false;
-        }
-
-        if (
-            excludedFilter !== 'brand' &&
-            brandFilter.value &&
-            String(product.brand ?? '').trim() !== brandFilter.value
-        ) {
-            return false;
-        }
-
-        if (
-            excludedFilter !== 'model' &&
-            normalizeText(modelFilter.value) &&
-            !normalizeText(product.model).includes(normalizeText(modelFilter.value))
-        ) {
-            return false;
-        }
-
-        if (
-            excludedFilter !== 'sph' &&
-            !numericMatches(product.sph, sphFilter.value)
-        ) {
-            return false;
-        }
-
-        if (
-            excludedFilter !== 'cyl' &&
-            !numericMatches(product.cyl, cylFilter.value)
-        ) {
-            return false;
-        }
-
-        if (
-            excludedFilter !== 'add' &&
-            !numericMatches(product.addPower, addFilter.value)
-        ) {
-            return false;
-        }
-
-        if (excludedFilter !== 'stock') {
-            const quantity = Number(product.quantity ?? 0);
-
-            if (stockFilter.value === 'in-stock' && quantity <= 0) return false;
-            if (stockFilter.value === 'zero-stock' && quantity !== 0) return false;
-            if (stockFilter.value === 'negative-stock' && quantity >= 0) return false;
-        }
-
-        return true;
-    }
-
-    function updateSelectOptions(element, values) {
-        if (element.tagName !== 'SELECT') {
-            return false;
-        }
-
-        const currentValue = element.value;
-        const uniqueValues = [...new Set(values.filter(value => value !== ''))]
-            .sort((a, b) => a.localeCompare(b, 'bg'));
-
-        const validSelection = uniqueValues.includes(currentValue)
-            ? currentValue
-            : '';
-
-        element.querySelectorAll('option:not([value=""])').forEach(option => {
-            option.remove();
-        });
-
-        uniqueValues.forEach(value => {
-            const option = document.createElement('option');
-            option.value = value;
-            option.textContent = value;
-            element.appendChild(option);
-        });
-
-        element.value = validSelection;
-
-        return currentValue !== validSelection;
-    }
-
-
-    function updateDynamicFilters() {
-        let changed = false;
-
-        const filterDefinitions = [
-            {
-                key: 'category',
-                element: categoryFilter,
-                getValue: product => getCategoryName(product)
-            },
-            {
-                key: 'brand',
-                element: brandFilter,
-                getValue: product => String(product.brand ?? '').trim()
-            }
-        ];
-
-        filterDefinitions.forEach(definition => {
-            const candidates = products.filter(product =>
-                matchesProduct(product, definition.key)
-            );
-
-            const values = candidates
-                .map(definition.getValue)
-                .map(value => String(value ?? '').trim())
-                .filter(Boolean);
-
-            if (updateSelectOptions(definition.element, values)) {
-                changed = true;
-            }
-        });
-
-        return changed;
-    }
-
-    let syncingDynamicFilters = false;
-
-    function filterProducts() {
-        if (!syncingDynamicFilters) {
-            syncingDynamicFilters = true;
-            const changed = updateDynamicFilters();
-            syncingDynamicFilters = false;
-
-            if (changed) {
-                filterProducts();
-                return;
+                if (selectedRow && selectedRow.hidden) {
+                    selectedProductId = null;
+                    noProductSelected.hidden = false;
+                    selectedProductDetails.hidden = true;
+                }
             }
         }
-
-        let visibleCount = 0;
-
-        productRows.forEach(row => {
-            const product = products.find(
-                item => String(item.id) === String(row.dataset.productId)
-            );
-
-            const visible = product && matchesProduct(product);
-            row.hidden = !visible;
-
-            if (visible) {
-                visibleCount++;
-            }
-        });
-
-        noSearchResults.hidden = visibleCount !== 0;
-
-        if (selectedProductId !== null) {
-            const selectedRow = Array.from(productRows).find(
-                row => String(row.dataset.productId) === String(selectedProductId)
-            );
-
-            if (selectedRow && selectedRow.hidden) {
-                selectedProductId = null;
-                noProductSelected.hidden = false;
-                selectedProductDetails.hidden = true;
-            }
-        }
-    }
-
-    populateProductFilters();
-
-    [
-        productSearch,
-        categoryFilter,
-        brandFilter,
-        modelFilter,
-        sphFilter,
-        cylFilter,
-        addFilter
-    ].forEach(element => {
-        element.addEventListener('input', filterProducts);
-        element.addEventListener('change', filterProducts);
     });
 
-    stockFilter.addEventListener('change', filterProducts);
+    function matchesProduct(product) {
+        return productFilters.matchesProduct(product);
+    }
+
+    // Експорт на продуктите според активните филтри.
+    document.getElementById('exportProductsButton')
+        .addEventListener('click', async function () {
+
+            const productIds = products
+                .filter(product => matchesProduct(product))
+                .map(product => product.id);
+
+            const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+            const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+
+            if (!csrfToken || !csrfHeader) {
+                alert('Липсва CSRF токен. Презареди страницата и опитай отново.');
+                return;
+            }
+
+            const button = this;
+            button.disabled = true;
+            button.textContent = 'Подготвяне...';
+
+            try {
+                const response = await fetch('/products/export', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        [csrfHeader]: csrfToken
+                    },
+                    body: JSON.stringify(productIds)
+                });
+
+                if (!response.ok) {
+                    throw new Error('Възникна грешка при експорта.');
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'products.xlsx';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+
+                window.URL.revokeObjectURL(url);
+
+            } catch (error) {
+                alert(error.message);
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Експорт в Excel';
+            }
+        });
 
     const totalProducts = products.length;
     const inStockProducts = products.filter(
@@ -930,7 +826,7 @@
             // Обновяваме детайлите, филтрите и обобщените стойности.
             showProductDetails(data.productId);
             updateStockSummary();
-            filterProducts();
+            productFilters.refresh();
 
             closeStockAdjustmentModal();
 

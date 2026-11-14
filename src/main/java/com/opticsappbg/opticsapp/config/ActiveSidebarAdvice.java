@@ -47,6 +47,10 @@ public class ActiveSidebarAdvice {
             return "deliveries";
         }
 
+        if (uri.startsWith("/stocktakes")) {
+            return "stocktakes";
+        }
+
         if (uri.startsWith("/reports")) {
             return "reports";
         }
