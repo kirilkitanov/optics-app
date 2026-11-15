@@ -30,6 +30,9 @@ public class Stocktake {
 
     private LocalDateTime importedOn;
 
+    @Transient
+    private Integer totalDifference;
+
     @Builder.Default
     @OneToMany(mappedBy = "stocktake",
             cascade = CascadeType.ALL,

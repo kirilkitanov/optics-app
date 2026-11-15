@@ -7,6 +7,8 @@ import com.opticsappbg.opticsapp.user.model.User;
 import com.opticsappbg.opticsapp.user.model.UserRole;
 import com.opticsappbg.opticsapp.user.service.UserService;
 import com.opticsappbg.opticsapp.web.dto.ProductListItemDto;
+import com.opticsappbg.opticsapp.web.dto.StocktakeImportPreviewDto;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -17,6 +19,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 
@@ -79,13 +82,19 @@ public class StocktakePageController {
                 stocktakeService.getStocktakeById(id)
         );
 
+        model.addAttribute(
+                "stocktakeCountRequest",
+                stocktakeService.createCountRequest(id)
+        );
+
         model.addAttribute("activeSection", "stocktakes");
 
         return "stocktakes/stocktake-details";
     }
 
     @GetMapping("/{id}/export")
-    public ResponseEntity<byte[]> exportStocktake(@PathVariable Long id) throws IOException {
+    public ResponseEntity<byte[]> exportStocktake(
+            @PathVariable Long id) throws IOException {
 
         byte[] file = excelStocktakeExportService.exportExcel(id);
 
@@ -96,5 +105,32 @@ public class StocktakePageController {
                 )
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .body(file);
+    }
+
+    @GetMapping("/{id}/import/preview")
+    public String importPreviewPage(
+            @PathVariable Long id,
+            HttpSession session,
+            Model model,
+            RedirectAttributes redirectAttributes) {
+
+        Object previewObject = session.getAttribute(
+                "stocktakeImportPreview_" + id
+        );
+
+        if (!(previewObject instanceof StocktakeImportPreviewDto preview)) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage",
+                    "Няма наличен предварителен преглед. Качи Excel файла отново."
+            );
+
+            return "redirect:/stocktakes/" + id;
+        }
+
+        model.addAttribute("stocktake", stocktakeService.getStocktakeById(id));
+        model.addAttribute("preview", preview);
+        model.addAttribute("activeSection", "stocktakes");
+
+        return "stocktakes/stocktake-import-preview";
     }
 }
