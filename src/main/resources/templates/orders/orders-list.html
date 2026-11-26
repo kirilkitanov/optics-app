@@ -32,12 +32,14 @@
 
             <input type="hidden" name="startDate" th:value="${startDate}">
             <input type="hidden" name="endDate" th:value="${endDate}">
+            <input type="hidden" name="pageSize" th:value="${pageSize}">
 
             <button type="submit" class="btn-new-order">Търси</button>
         </form>
     </div>
 
     <form th:action="@{/orders}" method="get" class="date-filter-form">
+        <input type="hidden" name="pageSize" th:value="${pageSize}">
         <input type="date" name="startDate"
                th:value="${startDate}" title="Начална дата">
 
@@ -139,7 +141,7 @@
             <div class="pagination-container" th:if="${totalPages > 1}">
 
                 <a th:if="${currentPage > 0}"
-                   th:href="@{/orders(page=${currentPage - 1}, startDate=${startDate}, endDate=${endDate}, search=${search})}"
+                   th:href="@{/orders(page=${currentPage - 1}, pageSize=${pageSize}, startDate=${startDate}, endDate=${endDate}, search=${search})}"
                    class="btn-new-order">
                     ← Предишна
                 </a>
@@ -149,8 +151,19 @@
         от <span th:text="${totalPages}"></span>
     </span>
 
+                <form th:action="@{/orders}" method="get">
+                    <input type="hidden" name="startDate" th:value="${startDate}">
+                    <input type="hidden" name="endDate" th:value="${endDate}">
+                    <input type="hidden" name="search" th:value="${search}">
+                    <select name="pageSize" class="status-select" onchange="this.form.submit()"
+                            aria-label="Брой поръчки на страница">
+                        <option value="100" th:selected="${pageSize == 100}">100 на страница</option>
+                        <option value="200" th:selected="${pageSize == 200}">200 на страница</option>
+                    </select>
+                </form>
+
                 <a th:if="${currentPage < totalPages - 1}"
-                   th:href="@{/orders(page=${currentPage + 1}, startDate=${startDate}, endDate=${endDate}, search=${search})}"
+                   th:href="@{/orders(page=${currentPage + 1}, pageSize=${pageSize}, startDate=${startDate}, endDate=${endDate}, search=${search})}"
                    class="btn-new-order">
                     Следваща →
                 </a>
