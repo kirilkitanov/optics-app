@@ -54,7 +54,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query(
             value = """
             SELECT o FROM Order o
-            JOIN o.customer c
+            JOIN FETCH o.customer c
             WHERE (
                 (
                     :search IS NULL
@@ -82,7 +82,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             )
             AND (:startDate IS NULL OR o.createdOn >= :startDate)
             AND (:endDate IS NULL OR o.createdOn < :endDate)
-            ORDER BY o.createdOn DESC
+            ORDER BY o.createdOn DESC, o.id DESC
             """,
             countQuery = """
             SELECT COUNT(o) FROM Order o
