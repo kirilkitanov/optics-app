@@ -168,9 +168,14 @@ public class OrderController {
             @RequestParam(defaultValue = "0")
             int page,
 
+            @RequestParam(defaultValue = "100")
+            int pageSize,
+
             Model model) {
 
-        int pageSize = 15;
+        if (pageSize != 100 && pageSize != 200) {
+            pageSize = 100;
+        }
 
         if (page < 0) {
             page = 0;
@@ -200,6 +205,7 @@ public class OrderController {
         model.addAttribute("ordersPage", ordersPage);
         model.addAttribute("currentPage", page);
         model.addAttribute("totalPages", ordersPage.getTotalPages());
+        model.addAttribute("pageSize", pageSize);
 
         model.addAttribute("startDate", startDate);
         model.addAttribute("endDate", endDate);
