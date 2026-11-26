@@ -146,10 +146,24 @@
                     ← Предишна
                 </a>
 
-                <span class="pagination-info">
-        Страница <span th:text="${currentPage + 1}"></span>
-        от <span th:text="${totalPages}"></span>
-    </span>
+                <form th:action="@{/orders}" method="get">
+                    <input type="hidden" name="pageSize" th:value="${pageSize}">
+                    <input type="hidden" name="startDate" th:value="${startDate}">
+                    <input type="hidden" name="endDate" th:value="${endDate}">
+                    <input type="hidden" name="search" th:value="${search}">
+                    <span class="pagination-info">
+                        Страница
+                        <select name="page" class="status-select" onchange="this.form.submit()"
+                                aria-label="Избор на страница">
+                            <option th:each="pageNumber : ${#numbers.sequence(0, totalPages - 1)}"
+                                    th:value="${pageNumber}"
+                                    th:text="${pageNumber + 1}"
+                                    th:selected="${pageNumber == currentPage}">
+                            </option>
+                        </select>
+                        от <span th:text="${totalPages}"></span>
+                    </span>
+                </form>
 
                 <form th:action="@{/orders}" method="get">
                     <input type="hidden" name="startDate" th:value="${startDate}">
