@@ -64,7 +64,7 @@ public class ExcelProductExportService {
         }
 
         headers.addAll(List.of(
-                "Продажна цена",
+                "Цена на дребно",
                 "Бележка"
         ));
 

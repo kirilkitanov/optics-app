@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 public record ProductListItemDto(
         Long id,
         ProductCategory category,
+        String categoryDisplayName,
         String brand,
         String model,
         String barcode,
@@ -25,6 +26,7 @@ public record ProductListItemDto(
         return new ProductListItemDto(
                 product.getId(),
                 product.getCategory(),
+                product.getCategory() != null ? product.getCategory().getDisplayName() : null,
                 product.getBrand(),
                 product.getModel(),
                 product.getBarcode(),

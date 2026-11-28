@@ -9,6 +9,11 @@ import java.util.Optional;
 
 public interface StocktakeRepository extends JpaRepository<Stocktake, Long> {
 
+    @EntityGraph(attributePaths = {
+            "items",
+            "items.product",
+            "createdBy"
+    })
     List<Stocktake> findAllByOrderByCreatedOnDesc();
 
     @EntityGraph(attributePaths = {

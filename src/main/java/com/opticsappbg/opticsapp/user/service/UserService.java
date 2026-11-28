@@ -32,20 +32,32 @@ public class UserService implements UserDetailsService, CommandLineRunner {
         this.activityLogService = activityLogService;
     }
 
-    // Създаване на Admin при празна база
+    // Създаване на начални потребители при празна база
     @Override
     public void run(String... args) {
         if (userRepository.count() == 0) {
+            LocalDateTime now = LocalDateTime.now();
+
             User admin = User.builder()
                     .username("admin")
                     .password(passwordEncoder.encode("admin123"))
                     .role(UserRole.ADMIN)
                     .isActive(true)
-                    .createdOn(LocalDateTime.now())
-                    .updatedOn(LocalDateTime.now())
+                    .createdOn(now)
+                    .updatedOn(now)
+                    .build();
+
+            User owner = User.builder()
+                    .username("user")
+                    .password(passwordEncoder.encode("user"))
+                    .role(UserRole.OWNER)
+                    .isActive(true)
+                    .createdOn(now)
+                    .updatedOn(now)
                     .build();
 
             userRepository.save(admin);
+            userRepository.save(owner);
         }
     }
 

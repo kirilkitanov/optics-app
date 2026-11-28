@@ -74,6 +74,8 @@ public class StocktakeService {
                                     ? product.getQuantity()
                                     : 0
                     )
+                    .purchasePriceAtStocktake(product.getPurchasePrice())
+                    .retailPriceAtStocktake(product.getRetailPrice())
                     .countedQuantity(null)
                     .appliedDifference(0)
                     .build();
@@ -182,6 +184,45 @@ public class StocktakeService {
                             + ". Променени продукти: " + updatedItems
             );
         }
+    }
+
+    @Transactional
+    public int removeUncountedAndZeroDifferenceItems(
+            Long stocktakeId,
+            StocktakeCountRequest request) {
+
+        // Първо запазваме въведените количества, преди да премахнем редовете.
+        saveCountedQuantities(stocktakeId, request);
+
+        Stocktake stocktake = stocktakeRepository
+                .findWithItemsAndProductsById(stocktakeId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Не е намерена складова ревизия с ID: " + stocktakeId
+                ));
+
+        int before = stocktake.getItems().size();
+        stocktake.getItems().removeIf(item ->
+                ((item.getCountedQuantity() == null)
+                        && (item.getAppliedDifference() == null || item.getAppliedDifference() == 0))
+                        || (item.getCountedQuantity() != null
+                            && item.getInitialQuantity() != null
+                            && item.getCountedQuantity().equals(item.getInitialQuantity())
+                            && (item.getAppliedDifference() == null
+                                || item.getAppliedDifference() == 0))
+        );
+
+        int removed = before - stocktake.getItems().size();
+        if (removed > 0) {
+            stocktakeRepository.save(stocktake);
+            activityLogService.log(
+                    ActivityAction.UPDATE,
+                    "STOCKTAKE",
+                    stocktake.getId(),
+                    "Премахнати непреброени редове и редове без разлика от складова ревизия №"
+                            + stocktake.getId() + ". Брой: " + removed
+            );
+        }
+        return removed;
     }
 
     @Transactional(readOnly = true)

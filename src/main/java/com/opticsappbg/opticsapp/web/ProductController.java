@@ -62,7 +62,6 @@ public class ProductController {
                 .toList();
     }
 
-
     @GetMapping("/lookup-by-barcode")
     public ResponseEntity<?> lookupByBarcode(
             @RequestParam String barcode) {

@@ -152,7 +152,7 @@ public class ExcelProductImportService {
                     if (retailPrice != null &&
                             retailPrice.compareTo(BigDecimal.ZERO) < 0) {
                         throw new IllegalArgumentException(
-                                "Продажната цена не може да бъде отрицателна."
+                                "Цената на дребно не може да бъде отрицателна."
                         );
                     }
 
@@ -197,7 +197,7 @@ public class ExcelProductImportService {
 
                     if (existing == null && retailPrice == null) {
                         throw new IllegalArgumentException(
-                                "Новият продукт няма продажна цена."
+                                "Новият продукт няма зададена цена на дребно."
                         );
                     }
 

@@ -45,9 +45,19 @@
                     <option value="">Всички брандове</option>
                 </select>
 
-                <input type="text"
-                       id="modelFilter"
-                       placeholder="Модел">
+                <div style="position: relative;">
+                    <input type="text"
+                           id="modelFilter"
+                           placeholder="Модел"
+                           autocomplete="off"
+                           aria-label="Филтър по модел"
+                           aria-autocomplete="list"
+                           aria-controls="modelSuggestions">
+                    <div id="modelSuggestions"
+                         role="listbox"
+                         style="display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 20; max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid #ccc; border-radius: 4px; box-shadow: 0 3px 8px rgba(0,0,0,.12);">
+                    </div>
+                </div>
 
                 <input type="text"
                        id="sphFilter"
@@ -153,6 +163,7 @@
         const categoryFilter = document.getElementById('categoryFilter');
         const brandFilter = document.getElementById('brandFilter');
         const modelFilter = document.getElementById('modelFilter');
+        const modelSuggestions = document.getElementById('modelSuggestions');
         const sphFilter = document.getElementById('sphFilter');
         const cylFilter = document.getElementById('cylFilter');
         const addFilter = document.getElementById('addFilter');
@@ -196,6 +207,78 @@
 
                 stocktakeProductIds.appendChild(input);
             });
+        });
+
+        const availableModels = [...new Set(
+            products
+                .map(product => String(product.model ?? '').trim())
+                .filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b, 'bg'));
+
+        function hideModelSuggestions() {
+            modelSuggestions.innerHTML = '';
+            modelSuggestions.style.display = 'none';
+        }
+
+        function showModelSuggestions() {
+            const query = modelFilter.value.trim().toLocaleLowerCase('bg-BG');
+
+            if (!query) {
+                hideModelSuggestions();
+                return;
+            }
+
+            const matches = availableModels
+                .filter(model => model.toLocaleLowerCase('bg-BG').includes(query))
+                .slice(0, 15);
+
+            modelSuggestions.innerHTML = '';
+
+            matches.forEach(function (model) {
+                const option = document.createElement('button');
+                option.type = 'button';
+                option.textContent = model;
+                option.setAttribute('role', 'option');
+                option.style.display = 'block';
+                option.style.width = '100%';
+                option.style.padding = '8px 10px';
+                option.style.border = '0';
+                option.style.background = '#fff';
+                option.style.textAlign = 'left';
+                option.style.cursor = 'pointer';
+
+                option.addEventListener('mouseenter', function () {
+                    option.style.background = '#f2f4f7';
+                });
+
+                option.addEventListener('mouseleave', function () {
+                    option.style.background = '#fff';
+                });
+
+                option.addEventListener('click', function () {
+                    modelFilter.value = model;
+                    modelFilter.dispatchEvent(new Event('input', { bubbles: true }));
+                    hideModelSuggestions();
+                });
+
+                modelSuggestions.appendChild(option);
+            });
+
+            modelSuggestions.style.display = matches.length ? 'block' : 'none';
+        }
+
+        modelFilter.addEventListener('input', showModelSuggestions);
+
+        modelFilter.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                hideModelSuggestions();
+            }
+        });
+
+        document.addEventListener('click', function (event) {
+            if (!modelFilter.parentElement.contains(event.target)) {
+                hideModelSuggestions();
+            }
         });
 
         createProductFilters({

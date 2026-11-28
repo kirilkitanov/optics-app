@@ -12,6 +12,7 @@ import com.opticsappbg.opticsapp.product.repository.StockAdjustmentRepository;
 import com.opticsappbg.opticsapp.web.dto.CreateDeliveryItemRequest;
 import com.opticsappbg.opticsapp.web.dto.CreateOrderItemRequest;
 import com.opticsappbg.opticsapp.web.dto.DeliveryImportPreviewItem;
+import com.opticsappbg.opticsapp.web.dto.ProductListFilterRequest;
 import com.opticsappbg.opticsapp.activity.model.ActivityAction;
 import com.opticsappbg.opticsapp.activity.service.ActivityLogService;
 
@@ -350,6 +351,156 @@ public class ProductService {
         return productRepository.findAll();
     }
 
+    public List<String> getModelSuggestions(
+            String query,
+            String category,
+            String brand) {
+        return productRepository.findDistinctModelsContaining(
+                query.trim(),
+                normalizeCategoryFilter(category),
+                cleanFilter(brand)
+        );
+    }
+
+    public List<String> getBrandNamesForCategory(String category) {
+        return productRepository.findDistinctBrandsByCategory(
+                normalizeCategoryFilter(category)
+        );
+    }
+
+    private String normalizeCategoryFilter(String category) {
+        if (category == null || category.isBlank()) {
+            return "";
+        }
+
+        return Arrays.stream(com.opticsappbg.opticsapp.product.model.ProductCategory.values())
+                .filter(value -> value.getDisplayName().equals(category)
+                        || value.name().equals(category))
+                .map(Enum::name)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Невалидна категория."));
+    }
+
+    public List<Product> getProductsForList(
+            ProductListFilterRequest filter,
+            int offset,
+            int limit) {
+        return queryProductsForList(filter, offset, limit);
+    }
+
+    public List<Product> getAllFilteredProducts(ProductListFilterRequest filter) {
+        return queryProductsForList(filter, 0, Integer.MAX_VALUE);
+    }
+
+    public long countProductsForList(ProductListFilterRequest filter) {
+        ListFilterValues values = toListFilterValues(filter);
+        return productRepository.countProductsForList(
+                values.stockFilter(), values.category(), values.brand(),
+                values.model(), values.sph(), values.cyl(),
+                values.addPower(), values.search()
+        );
+    }
+
+    public long[] countStockGroupsForList(ProductListFilterRequest filter) {
+        ListFilterValues values = toListFilterValues(filter);
+        List<Object[]> rows = productRepository.countStockGroupsForList(
+                values.stockFilter(), values.category(), values.brand(),
+                values.model(), values.sph(), values.cyl(),
+                values.addPower(), values.search()
+        );
+
+        if (rows == null || rows.isEmpty() || rows.get(0) == null) {
+            return new long[]{0, 0};
+        }
+
+        Object[] result = rows.get(0);
+        return new long[]{
+                result.length > 0 && result[0] != null
+                        ? ((Number) result[0]).longValue() : 0,
+                result.length > 1 && result[1] != null
+                        ? ((Number) result[1]).longValue() : 0
+        };
+    }
+
+    private List<Product> queryProductsForList(
+            ProductListFilterRequest filter,
+            int offset,
+            int limit) {
+        ListFilterValues values = toListFilterValues(filter);
+        return productRepository.findProductsForList(
+                values.stockFilter(), values.category(), values.brand(),
+                values.model(), values.sph(), values.cyl(),
+                values.addPower(), values.search(), limit, offset
+        );
+    }
+
+    private ListFilterValues toListFilterValues(ProductListFilterRequest filter) {
+        if (filter == null || filter.stockFilter() == null
+                || !List.of("all", "non-zero", "in-stock", "zero-stock", "negative-stock")
+                .contains(filter.stockFilter())) {
+            throw new IllegalArgumentException("Избери валидна група наличности.");
+        }
+
+        String category = "";
+        if (filter.category() != null && !filter.category().isBlank()) {
+            category = Arrays.stream(com.opticsappbg.opticsapp.product.model.ProductCategory.values())
+                    .filter(value -> value.getDisplayName().equals(filter.category())
+                            || value.name().equals(filter.category()))
+                    .map(Enum::name)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Невалидна категория."));
+        }
+
+        return new ListFilterValues(
+                filter.stockFilter(),
+                category,
+                cleanFilter(filter.brand()),
+                cleanFilter(filter.model()),
+                parseNumericFilter(filter.sph(), "SPH"),
+                parseNumericFilter(filter.cyl(), "CYL"),
+                parseNumericFilter(filter.addPower(), "ADD"),
+                cleanFilter(filter.search())
+        );
+    }
+
+    private String cleanFilter(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private BigDecimal parseNumericFilter(String value, String label) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(value.trim().replace(',', '.'));
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Невалидна стойност за " + label + ".");
+        }
+    }
+
+    private record ListFilterValues(
+            String stockFilter,
+            String category,
+            String brand,
+            String model,
+            BigDecimal sph,
+            BigDecimal cyl,
+            BigDecimal addPower,
+            String search
+    ) {
+    }
+
+    public List<Product> getProductsByStockFilter(String stockFilter) {
+        return switch (stockFilter) {
+            case "all" -> productRepository.findAll();
+            case "non-zero" -> productRepository.findByQuantityNot(0);
+            case "in-stock" -> productRepository.findByQuantityGreaterThan(0);
+            case "zero-stock" -> productRepository.findByQuantityIsNullOrQuantity(0);
+            case "negative-stock" -> productRepository.findByQuantityLessThan(0);
+            default -> List.of();
+        };
+    }
+
     @Transactional
     public Product getProductById(Long productId) {
         return productRepository.findById(productId)
@@ -432,13 +583,13 @@ public class ProductService {
 
         if (product.getRetailPrice() == null) {
             throw new IllegalArgumentException(
-                    "Моля, въведете продажна цена на продукта."
+                    "Моля, въведете цена на дребно на продукта."
             );
         }
 
         if (product.getRetailPrice().compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException(
-                    "Продажната цена не може да бъде отрицателна."
+                    "Цената на дребно не може да бъде отрицателна."
             );
         }
 

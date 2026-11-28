@@ -15,14 +15,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.PageImpl;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.MonthDay;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 
@@ -388,6 +386,78 @@ public class OrderService {
         ).getContent();
     }
 
+    private String toCaseInsensitiveGlobPattern(String value) {
+        StringBuilder pattern = new StringBuilder("*");
+
+        value.codePoints().forEach(codePoint -> {
+            int lower = Character.toLowerCase(codePoint);
+            int upper = Character.toUpperCase(codePoint);
+
+            if (lower != upper) {
+                pattern.append('[')
+                        .appendCodePoint(lower)
+                        .appendCodePoint(upper)
+                        .append(']');
+            } else {
+                if (codePoint == '*' || codePoint == '?') {
+                    pattern.append('[')
+                            .appendCodePoint(codePoint)
+                            .append(']');
+                } else if (codePoint == '[') {
+                    pattern.append("[[]");
+                } else if (codePoint == ']') {
+                    pattern.append("[]]");
+                } else {
+                    pattern.appendCodePoint(codePoint);
+                }
+            }
+        });
+
+        return pattern.append('*').toString();
+    }
+
+    public Page<Order> searchOrders(
+            String search,
+            LocalDate startDate,
+            LocalDate endDate,
+            int page,
+            int pageSize) {
+
+        int normalizedPageSize = (pageSize == 200) ? 200 : 100;
+        int normalizedPage = Math.max(page, 0);
+
+        Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                normalizedPage,
+                normalizedPageSize
+        );
+
+        Page<Order> result = searchOrders(
+                search,
+                startDate,
+                endDate,
+                pageable
+        );
+
+        if (result.getTotalPages() > 0
+                && normalizedPage >= result.getTotalPages()) {
+            return searchOrders(
+                    search,
+                    startDate,
+                    endDate,
+                    org.springframework.data.domain.PageRequest.of(
+                            result.getTotalPages() - 1,
+                            normalizedPageSize
+                    )
+            );
+        }
+
+        return result;
+    }
+
+    public boolean isOrderEditable(Order order) {
+        return order.getStatus() != OrderStatus.CANCELLED;
+    }
+
     public Page<Order> searchOrders(
             String search,
             LocalDate startDate,
@@ -467,62 +537,12 @@ public class OrderService {
                 ? null
                 : endDate.plusDays(1).atStartOfDay();
 
-        if (searchText != null) {
-
-            final String searchTerm = searchText;
-            final String searchLower = searchTerm.toLowerCase(Locale.ROOT);
-            List<Order> matchingOrders = orderRepository
-                    .findAllByOrderByCreatedOnDesc()
-                    .stream()
-                    .filter(order -> {
-                        LocalDateTime createdOn = order.getCreatedOn();
-
-                        if (startDateTime != null
-                                && createdOn.isBefore(startDateTime)) {
-                            return false;
-                        }
-
-                        if (endDateTime != null
-                                && !createdOn.isBefore(endDateTime)) {
-                            return false;
-                        }
-
-                        String orderNumber = order.getOrderNumber() == null
-                                ? ""
-                                : order.getOrderNumber().toLowerCase(Locale.ROOT);
-
-                        String fullName = order.getCustomer().getFullName() == null
-                                ? ""
-                                : order.getCustomer().getFullName()
-                                .toLowerCase(Locale.ROOT);
-
-                        String phone = order.getCustomer().getPhone() == null
-                                ? ""
-                                : order.getCustomer().getPhone();
-
-                        return orderNumber.contains(searchLower)
-                                || fullName.contains(searchLower)
-                                || phone.contains(searchTerm);
-                    })
-                    .toList();
-
-            if (pageable.isUnpaged()) {
-                return new PageImpl<>(matchingOrders);
-            }
-
-            int start = (int) pageable.getOffset();
-            int end = Math.min(start + pageable.getPageSize(),
-                    matchingOrders.size());
-
-            List<Order> pageContent = start >= matchingOrders.size()
-                    ? List.of()
-                    : matchingOrders.subList(start, end);
-
-            return new PageImpl<>(pageContent, pageable, matchingOrders.size());
-        }
+        String searchPattern = searchText == null
+                ? null
+                : toCaseInsensitiveGlobPattern(searchText);
 
         return orderRepository.searchOrders(
-                searchText,
+                searchPattern,
                 searchDateStart,
                 searchDateEnd,
                 searchDay,

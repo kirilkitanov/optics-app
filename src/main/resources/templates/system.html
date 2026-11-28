@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="bg" xmlns:th="http://www.thymeleaf.org">
 <head>
@@ -65,7 +64,6 @@
     </div>
 
     <!-- История на действията -->
-    <!-- История на действията -->
     <div class="table-container product-detail-note">
         <div class="product-details-heading">
             <h2>История на действията</h2>
@@ -81,18 +79,20 @@
         </div>
     </div>
 
-    <!-- Помощ -->
-    <div class="table-container product-detail-note">        
+    <!-- За OpticsApp -->
+    <div class="table-container product-detail-note">
         <div class="product-details-heading">
-            <h2>Помощ</h2>
+            <h2>За OpticsApp</h2>
         </div>
         <p>
-            Ръководство за работа с приложението
-            и обяснение на основните функционалности.
+            OpticsApp е web базирано приложение,
+            разработено за подпомагане на ежедневната работа на оптичните магазини.
         </p>
-        <p class="product-details-hint">
-            Ръководството ще бъде добавено допълнително.
-        </p>
+        <div class="form-actions">
+            <a th:href="@{/about}" class="btn-new-order">
+                Виж повече информация
+            </a>
+        </div>
     </div>
 
 </div>

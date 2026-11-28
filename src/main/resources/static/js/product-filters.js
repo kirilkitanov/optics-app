@@ -1,5 +1,5 @@
 function createProductFilters(config) {
-    const products = config.products;
+    let products = config.products || [];
     const elements = config.elements;
     const onChange = config.onChange;
 
@@ -19,8 +19,8 @@ function createProductFilters(config) {
     }
 
     function getCategoryName(product) {
-        return product.category && product.category.displayName
-            ? product.category.displayName
+        return product.categoryDisplayName || (product.category && product.category.displayName)
+            ? (product.categoryDisplayName || product.category.displayName)
             : String(product.category ?? '');
     }
 
@@ -121,6 +121,7 @@ function createProductFilters(config) {
         if (excludedFilter !== 'stock') {
             const quantity = Number(product.quantity ?? 0);
 
+            if (!stockFilter.value) return false;
             if (stockFilter.value === 'non-zero' && quantity === 0) return false;
             if (stockFilter.value === 'in-stock' && quantity <= 0) return false;
             if (stockFilter.value === 'zero-stock' && quantity !== 0) return false;
@@ -163,6 +164,10 @@ function createProductFilters(config) {
     function updateDynamicFilters() {
         let changed = false;
 
+        if (products.length === 0) {
+            return false;
+        }
+
         const filterDefinitions = [
             {
                 key: 'category',
@@ -173,6 +178,11 @@ function createProductFilters(config) {
                 key: 'brand',
                 element: brandFilter,
                 getValue: product => String(product.brand ?? '').trim()
+            },
+            {
+                key: 'model',
+                element: modelFilter,
+                getValue: product => String(product.model ?? '').trim()
             }
         ];
 
@@ -239,6 +249,10 @@ function createProductFilters(config) {
     return {
         matchesProduct: matchesProduct,
         getFilteredProducts: () => products.filter(matchesProduct),
+        setProducts: function (newProducts) {
+            products = Array.isArray(newProducts) ? newProducts : [];
+            refresh();
+        },
         refresh: refresh
     };
 }

@@ -1283,8 +1283,46 @@ body > .app-wrapper > .main-container > .product-page {
     top: 0;
     z-index: 2;
 }
-.pagination-container { text-align: center;}
-.pagination-info { margin: 0 10px; }
+.pagination-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    text-align: center;
+    margin-top: 8px;
+}
+
+.pagination-container form {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+}
+
+.pagination-container .pagination-info {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 4px;
+    white-space: nowrap;
+}
+
+.pagination-container .btn-new-order {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding: 5px 12px;
+    border-radius: 5px;
+    font-size: 13px;
+    line-height: 1;
+}
+
+.pagination-container .status-select {
+    height: 30px;
+    padding: 4px 8px;
+    font-size: 13px;
+}
 
 .orders-table,
 body:has(.customer-row) .table-container {
@@ -1666,3 +1704,165 @@ body:has(.customer-row) .content-header .order-search-form {
     min-width: 0;
 }
 
+
+/* Складова ревизия */
+.stocktake-details-table table {
+    min-width: 1100px;
+}
+
+.stocktake-details-table th,
+.stocktake-details-table td {
+    padding: 6px 8px;
+    font-size: 12px;
+    vertical-align: middle;
+}
+
+.stocktake-details-table th {
+    line-height: 1.3;
+}
+
+.stocktake-details-table .counted-quantity {
+    width: 82px;
+    height: 27px;
+    padding: 4px 6px;
+    font-size: 12px;
+}
+
+.stocktake-actions-summary {
+    margin-top: 12px;
+}
+
+.stocktake-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.stocktake-totals {
+    color: #333333;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.stocktake-totals p {
+    margin: 0;
+}
+
+.stocktake-totals strong {
+    font-size: 12px;
+}
+
+
+.stocktake-meta {
+    margin-bottom: 20px;
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.stocktake-meta p {
+    margin: 0;
+    font-size: inherit;
+}
+
+.stocktake-actions-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-top: 12px;
+}
+
+.stocktake-totals {
+    flex: 1 1 auto;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.stocktake-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+}
+
+@media (max-width: 900px) {
+    .stocktake-actions-summary {
+        flex-direction: column;
+    }
+
+    .stocktake-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
+
+/* Финално подравняване на детайлите на складова ревизия */
+.stocktake-meta {
+    font-size: 12px;
+    line-height: 1.3;
+}
+
+.stocktake-meta p {
+    font-size: inherit;
+}
+
+.stocktake-import-form {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 10px;
+}
+
+.stocktake-import-file-row {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.stocktake-import-file-row input[type="file"] {
+    width: 100%;
+    min-width: 0;
+    height: 30px;
+    padding: 3px 6px;
+    border: 1px solid #cccccc;
+    border-radius: 6px;
+    font-size: 13px;
+    transform: translateY(4px);
+}
+
+.stocktake-actions-summary {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+}
+
+.stocktake-totals {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.stocktake-actions {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+@media (max-width: 900px) {
+    .stocktake-actions-summary {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .stocktake-actions {
+        justify-content: flex-end;
+    }
+}

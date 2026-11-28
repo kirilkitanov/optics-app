@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="bg" xmlns:th="http://www.thymeleaf.org">
 
@@ -38,12 +37,14 @@
                     <form th:action="@{/stocktakes/{id}/import/preview(id=${stocktake.id})}"
                           method="post"
                           enctype="multipart/form-data"
-                          style="display: flex; gap: 10px; align-items: center;">
+                          class="stocktake-import-form">
 
-                        <input type="file"
-                               name="file"
-                               accept=".xlsx"
-                               required>
+                        <div class="delivery-import-file-row stocktake-import-file-row">
+                            <input type="file"
+                                   name="file"
+                                   accept=".xlsx"
+                                   required>
+                        </div>
 
                         <button type="submit" class="btn-new-order">
                             Импорт Excel
@@ -58,7 +59,7 @@
                 </div>
             </div>
 
-            <div style="margin-bottom: 20px;">
+            <div class="stocktake-meta">
 
                 <p>
                     <strong>Създадена на:</strong>
@@ -79,24 +80,32 @@
 
             </div>
 
-            <form th:action="@{/stocktakes/{id}/save(id=${stocktake.id})}"
+            <form id="stocktakeCountForm"
+                  th:action="@{/stocktakes/{id}/save(id=${stocktake.id})}"
+                  th:attr="data-remove-url=@{/stocktakes/{id}/remove-zero-difference(id=${stocktake.id})}"
                   th:object="${stocktakeCountRequest}"
                   method="post">
 
-                <div class="table-container orders-table">
+                <div class="table-container orders-table stocktake-details-table">
 
                     <table>
                         <thead>
                         <tr>
                             <th>ID</th>
                             <th>Категория</th>
-                            <th>Продукт</th>
                             <th>Баркод</th>
+                            <th>Продукт</th>
+                            <th>S/C/A/P</th>
                             <th>Размер / Ф</th>
-                            <th>Sph / Cyl / Add / prism</th>
                             <th>Начална наличност</th>
                             <th>Преброено количество</th>
                             <th>Разлика</th>
+                            <th th:if="${canViewPurchasePrice}">Доставна цена</th>
+                            <th th:if="${canViewPurchasePrice}">Доставна стойност</th>
+                            <th>Цена на дребно</th>
+                            <th>Стойност по цена на дребно</th>
+                            <th th:if="${canViewPurchasePrice}">Доставна стойност на разликата</th>
+                            <th>Стойност на разликата по цена на дребно</th>
                         </tr>
                         </thead>
 
@@ -110,30 +119,33 @@
                                 ? item.product.category.displayName
                                 : '—'}"></td>
 
+                            <td th:text="${item.product.barcode}"></td>
+
                             <td style="white-space: nowrap;">
                                 <span th:text="${item.product.brand}"></span>
                                 <span th:text="' ' + ${item.product.model}"></span>
                             </td>
 
-                            <td th:text="${item.product.barcode}"></td>
-
-                            <td th:text="${item.product.sizeOrDiameter}"></td>
-
                             <td style="white-space: nowrap;">
-                                <span th:text="'sph: ' + ${item.product.sph}"></span>
+                                <th:block th:if="${item.product.category == T(com.opticsappbg.opticsapp.product.model.ProductCategory).LENS
+                                    or item.product.category == T(com.opticsappbg.opticsapp.product.model.ProductCategory).CONTACT_LENS}">
+                                    <span th:text="'S: ' + ${item.product.sph}"></span>
 
                                 <span th:if="${item.product.cyl != null
                                     and item.product.cyl.compareTo(T(java.math.BigDecimal).ZERO) != 0}"
-                                      th:text="' cyl: ' + ${item.product.cyl}"></span>
+                                      th:text="' / C: ' + ${item.product.cyl}"></span>
 
                                 <span th:if="${item.product.addPower != null
                                     and item.product.addPower.compareTo(T(java.math.BigDecimal).ZERO) != 0}"
-                                      th:text="' add: ' + ${item.product.addPower}"></span>
+                                      th:text="' / A: ' + ${item.product.addPower}"></span>
 
-                                <span th:if="${item.product.prism != null
-                                    and item.product.prism.compareTo(T(java.math.BigDecimal).ZERO) != 0}"
-                                      th:text="' prism: ' + ${item.product.prism}"></span>
+                                    <span th:if="${item.product.prism != null
+                                        and item.product.prism.compareTo(T(java.math.BigDecimal).ZERO) != 0}"
+                                          th:text="' / P: ' + ${item.product.prism}"></span>
+                                </th:block>
                             </td>
+
+                            <td th:text="${item.product.sizeOrDiameter}"></td>
 
                             <td class="initial-quantity"
                                 th:text="${item.initialQuantity}"></td>
@@ -152,10 +164,32 @@
 
                             <td class="difference">—</td>
 
+                            <td th:if="${canViewPurchasePrice}"
+                                class="report-number"
+                                th:text="${item.purchasePriceAtStocktake != null
+                                    ? #numbers.formatDecimal(item.purchasePriceAtStocktake, 1, 2, 'POINT')
+                                    : '—'}"></td>
+                            <td th:if="${canViewPurchasePrice}"
+                                class="report-number stocktake-value"
+                                th:attr="data-price=${item.purchasePriceAtStocktake},data-kind='purchase'">—</td>
+
+                            <td class="report-number"
+                                th:text="${item.retailPriceAtStocktake != null
+                                    ? #numbers.formatDecimal(item.retailPriceAtStocktake, 1, 2, 'POINT')
+                                    : '—'}"></td>
+                            <td class="report-number stocktake-value"
+                                th:attr="data-price=${item.retailPriceAtStocktake},data-kind='retail'">—</td>
+
+                            <td th:if="${canViewPurchasePrice}"
+                                class="report-number stocktake-difference-value"
+                                th:attr="data-price=${item.purchasePriceAtStocktake},data-kind='purchase'">—</td>
+                            <td class="report-number stocktake-difference-value"
+                                th:attr="data-price=${item.retailPriceAtStocktake},data-kind='retail'">—</td>
+
                         </tr>
 
                         <tr th:if="${#lists.isEmpty(stocktake.items)}">
-                            <td colspan="9" class="empty-table-message">
+                            <td th:attr="colspan=${canViewPurchasePrice ? 15 : 12}" class="empty-table-message">
                                 Няма продукти в тази ревизия.
                             </td>
                         </tr>
@@ -165,19 +199,68 @@
 
                 </div>
 
-                <div style="margin-top: 20px;"
+                <div class="stocktake-actions-summary"
                      th:if="${not #lists.isEmpty(stocktake.items)}">
 
-                    <button type="submit" class="btn-new-order">
-                        Запази ревизията
-                    </button>
+                    <div class="stocktake-totals">
+                        <p>
+                            Обща разлика в количествата:
+                            <strong id="total-difference">0</strong>
+                        </p>
+                        <p th:if="${canViewPurchasePrice}">
+                            Обща доставна стойност на разликата:
+                            <strong id="total-purchase-difference-value">0,00</strong>
+                        </p>
+                        <p>
+                            Обща стойност на разликата по цена на дребно:
+                            <strong id="total-retail-difference-value">0,00</strong>
+                        </p>
+                    </div>
 
-                    <span>
-        Обща разлика: <strong id="total-difference">0</strong>
-    </span>
+                    <div class="stocktake-actions">
+                        <button type="button"
+                                class="btn-new-order"
+                                onclick="openRemoveStocktakeItemsModal()">
+                            Изтрий редовете, при които няма разлика
+                        </button>
+
+                        <button type="submit" class="btn-new-order">
+                            Запази ревизията
+                        </button>
+                    </div>
 
                 </div>
             </form>
+
+            <div id="removeStocktakeItemsModal" class="modal" style="display: none;" aria-hidden="true">
+                <div class="modal-content">
+                    <h3>Премахване на редове</h3>
+
+                    <p>
+                        Първо ще бъдат запазени всички въведени количества. След това
+                        ще се изтрият само редовете, при които няма разлика.
+                    </p>
+                    <p>
+                        Непреброените редове и редовете с разлика ще останат в ревизията.
+                        Изтритите редове не могат да бъдат възстановени.
+                    </p>
+
+                    <div style="display: flex; gap: 10px; margin-top: 15px;">
+                        <button type="button"
+                                class="btn-product-action"
+                                onclick="submitStocktakeRemoval()">
+                            Запази и изтрий
+                        </button>
+
+                        <button type="button"
+                                class="btn-product-action"
+                                style="background: #c62828; border-color: #c62828;"
+                                onclick="closeRemoveStocktakeItemsModal()">
+                            Откажи
+                        </button>
+                    </div>
+                </div>
+            </div>
 
         </section>
 
@@ -185,63 +268,183 @@
 </div>
 
 <script>
-    document.addEventListener("DOMContentLoaded", function () {
+    function openRemoveStocktakeItemsModal() {
+        const modal = document.getElementById("removeStocktakeItemsModal");
+        modal.style.display = "flex";
+        modal.setAttribute("aria-hidden", "false");
+    }
 
+    function closeRemoveStocktakeItemsModal() {
+        const modal = document.getElementById("removeStocktakeItemsModal");
+        modal.style.display = "none";
+        modal.setAttribute("aria-hidden", "true");
+    }
+
+    function submitStocktakeRemoval() {
+        const form = document.getElementById("stocktakeCountForm");
+        form.action = form.dataset.removeUrl;
+        form.requestSubmit();
+    }
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            closeRemoveStocktakeItemsModal();
+        }
+    });
+
+    document.getElementById("removeStocktakeItemsModal").addEventListener("click", function (event) {
+        if (event.target === this) {
+            closeRemoveStocktakeItemsModal();
+        }
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
         const quantityInputs = document.querySelectorAll(".counted-quantity");
         const totalDifferenceElement = document.getElementById("total-difference");
-
-        function updateDifference(input) {
-
-            const row = input.closest("tr");
-            const differenceCell = row.querySelector(".difference");
-
-            const value = input.value;
-
-            if (value.trim() === "") {
-                differenceCell.textContent = "—";
-                return null;
-            }
-
-            const countedQuantity = Number(value);
-            const initialQuantity = Number(input.dataset.initialQuantity);
-
-            if (!Number.isInteger(countedQuantity)) {
-                differenceCell.textContent = "—";
-                return null;
-            }
-
-            const difference = countedQuantity - initialQuantity;
-
-            differenceCell.textContent = difference;
-
-            return difference;
-        }
-
-        function updateTotalDifference() {
-
-            let totalDifference = 0;
-
-            quantityInputs.forEach(function (input) {
-
-                const difference = updateDifference(input);
-
-                if (difference !== null) {
-                    totalDifference += difference;
-                }
-
-            });
-
-            totalDifferenceElement.textContent = totalDifference;
-        }
-
-        quantityInputs.forEach(function (input) {
-
-            input.addEventListener("input", updateTotalDifference);
-
+        const totalPurchaseValueElement = document.getElementById("total-purchase-value");
+        const totalRetailValueElement = document.getElementById("total-retail-value");
+        const totalPurchaseDifferenceValueElement = document.getElementById("total-purchase-difference-value");
+        const totalRetailDifferenceValueElement = document.getElementById("total-retail-difference-value");
+        const moneyFormatter = new Intl.NumberFormat("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
         });
 
-        updateTotalDifference();
+        function formatMoney(value) {
+            return moneyFormatter.format(value).replace(/,/g, " ");
+        }
 
+        function updateRow(input) {
+            const row = input.closest("tr");
+            const differenceCell = row.querySelector(".difference");
+            const value = input.value.trim();
+
+            const initialQuantity = Number(input.dataset.initialQuantity);
+            const countedQuantity = value === "" ? initialQuantity : Number(value);
+            const validCount = Number.isInteger(countedQuantity);
+
+            if (value === "" || !validCount) {
+                differenceCell.textContent = "—";
+            } else {
+                differenceCell.textContent = countedQuantity - initialQuantity;
+            }
+
+            let purchaseValue = 0;
+            let retailValue = 0;
+            let purchaseDifferenceValue = 0;
+            let retailDifferenceValue = 0;
+            let hasPurchasePrice = false;
+            let hasRetailPrice = false;
+            let hasPurchaseDifferencePrice = false;
+            let hasRetailDifferencePrice = false;
+            row.querySelectorAll(".stocktake-value").forEach(function (cell) {
+                const rawPrice = cell.dataset.price;
+                const price = rawPrice === "" ? null : Number(rawPrice);
+                if (!validCount || price === null || !Number.isFinite(price)) {
+                    cell.textContent = "—";
+                    return;
+                }
+
+                const total = countedQuantity * price;
+                cell.textContent = formatMoney(total);
+                if (cell.dataset.kind === "purchase") {
+                    purchaseValue = total;
+                    hasPurchasePrice = true;
+                }
+                if (cell.dataset.kind === "retail") {
+                    retailValue = total;
+                    hasRetailPrice = true;
+                }
+            });
+
+            const difference = countedQuantity - initialQuantity;
+            row.querySelectorAll(".stocktake-difference-value").forEach(function (cell) {
+                const rawPrice = cell.dataset.price;
+                const price = rawPrice === "" ? null : Number(rawPrice);
+                if (value === "" || !validCount || price === null || !Number.isFinite(price)) {
+                    cell.textContent = "—";
+                    return;
+                }
+
+                const total = difference * price;
+                cell.textContent = formatMoney(total);
+                if (cell.dataset.kind === "purchase") {
+                    purchaseDifferenceValue = total;
+                    hasPurchaseDifferencePrice = true;
+                }
+                if (cell.dataset.kind === "retail") {
+                    retailDifferenceValue = total;
+                    hasRetailDifferencePrice = true;
+                }
+            });
+
+            return validCount ? {
+                difference: value === "" ? null : difference,
+                purchaseValue, retailValue, hasPurchasePrice, hasRetailPrice,
+                purchaseDifferenceValue, retailDifferenceValue,
+                hasPurchaseDifferencePrice, hasRetailDifferencePrice
+            } : null;
+        }
+
+        function updateTotals() {
+            let differenceTotal = 0;
+            let purchaseTotal = 0;
+            let retailTotal = 0;
+            let purchaseDifferenceTotal = 0;
+            let retailDifferenceTotal = 0;
+            let purchasePriceRows = 0;
+            let retailPriceRows = 0;
+            let purchaseDifferencePriceRows = 0;
+            let retailDifferencePriceRows = 0;
+
+            quantityInputs.forEach(function (input) {
+                const rowValues = updateRow(input);
+                if (rowValues !== null) {
+                    if (rowValues.difference !== null) differenceTotal += rowValues.difference;
+                    if (rowValues.hasPurchasePrice) {
+                        purchaseTotal += rowValues.purchaseValue;
+                        purchasePriceRows++;
+                    }
+                    if (rowValues.hasRetailPrice) {
+                        retailTotal += rowValues.retailValue;
+                        retailPriceRows++;
+                    }
+                    if (rowValues.hasPurchaseDifferencePrice) {
+                        purchaseDifferenceTotal += rowValues.purchaseDifferenceValue;
+                        purchaseDifferencePriceRows++;
+                    }
+                    if (rowValues.hasRetailDifferencePrice) {
+                        retailDifferenceTotal += rowValues.retailDifferenceValue;
+                        retailDifferencePriceRows++;
+                    }
+                }
+            });
+
+            totalDifferenceElement.textContent = differenceTotal;
+            if (totalPurchaseValueElement) {
+                totalPurchaseValueElement.textContent = purchasePriceRows === quantityInputs.length
+                    && quantityInputs.length > 0
+                    ? formatMoney(purchaseTotal) : "—";
+            }
+            if (totalRetailValueElement) {
+                totalRetailValueElement.textContent = retailPriceRows === quantityInputs.length
+                    && quantityInputs.length > 0
+                    ? formatMoney(retailTotal) : "—";
+            }
+            if (totalPurchaseDifferenceValueElement) {
+                totalPurchaseDifferenceValueElement.textContent = purchaseDifferencePriceRows === quantityInputs.length
+                    && quantityInputs.length > 0
+                    ? formatMoney(purchaseDifferenceTotal) : "—";
+            }
+            if (totalRetailDifferenceValueElement) {
+                totalRetailDifferenceValueElement.textContent = retailDifferencePriceRows === quantityInputs.length
+                    && quantityInputs.length > 0
+                    ? formatMoney(retailDifferenceTotal) : "—";
+            }
+        }
+
+        quantityInputs.forEach(input => input.addEventListener("input", updateTotals));
+        updateTotals();
     });
 </script>
 

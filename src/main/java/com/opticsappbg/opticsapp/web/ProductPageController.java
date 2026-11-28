@@ -9,6 +9,8 @@ import com.opticsappbg.opticsapp.user.model.User;
 import com.opticsappbg.opticsapp.user.model.UserRole;
 import com.opticsappbg.opticsapp.user.service.UserService;
 import com.opticsappbg.opticsapp.web.dto.ProductListItemDto;
+import com.opticsappbg.opticsapp.web.dto.ProductListFilterRequest;
+import com.opticsappbg.opticsapp.web.dto.ProductListPageDto;
 import com.opticsappbg.opticsapp.web.dto.StockAdjustmentRequest;
 import com.opticsappbg.opticsapp.web.dto.StockAdjustmentResponse;
 import lombok.RequiredArgsConstructor;
@@ -41,28 +43,69 @@ public class ProductPageController {
 
     @GetMapping
     public String productsPage(
-            @RequestParam(required = false) Long selectedProductId, Model model,Authentication authentication) {
+            @RequestParam(required = false) Long selectedProductId, Model model) {
 
-        User currentUser = userService.getCurrentUser(authentication);
-
-        boolean canViewPurchasePrice =
-                currentUser.getRole() == UserRole.ADMIN
-                        || currentUser.getRole() == UserRole.OWNER;
-
-        model.addAttribute(
-                "products",
-                productService.getAllProducts().stream()
-                        .map(product -> ProductListItemDto.from(
-                                product,
-                                canViewPurchasePrice
-                        ))
-                        .toList()
-        );
+        model.addAttribute("products", List.of());
+        model.addAttribute("categories", ProductCategory.values());
+        model.addAttribute("brands", productService.getUniqueBrandNames());
 
         model.addAttribute("selectedProductId", selectedProductId);
         model.addAttribute("activeSection", "products");
 
         return "products/products-list";
+    }
+
+    @GetMapping("/list-data")
+    @ResponseBody
+    public ProductListPageDto getProductsForList(
+            @ModelAttribute ProductListFilterRequest filter,
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(defaultValue = "200") int limit,
+            Authentication authentication) {
+
+        User currentUser = userService.getCurrentUser(authentication);
+        boolean canViewPurchasePrice = currentUser.getRole() == UserRole.ADMIN
+                || currentUser.getRole() == UserRole.OWNER;
+
+        int safeOffset = Math.max(0, offset);
+        int safeLimit = Math.max(1, Math.min(limit, 500));
+
+        List<ProductListItemDto> products = productService
+                .getProductsForList(filter, safeOffset, safeLimit)
+                .stream()
+                .map(product -> ProductListItemDto.from(product, canViewPurchasePrice))
+                .toList();
+
+        long total = productService.countProductsForList(filter);
+        long[] stockCounts = productService.countStockGroupsForList(filter);
+
+        return new ProductListPageDto(
+                products,
+                total,
+                stockCounts[0],
+                stockCounts[1],
+                safeOffset + products.size() < total
+        );
+    }
+    @GetMapping("/filter-brands")
+    @ResponseBody
+    public List<String> getBrandFilters(
+            @RequestParam(defaultValue = "") String category) {
+        return productService.getBrandNamesForCategory(category);
+    }
+
+    @GetMapping("/model-suggestions")
+    @ResponseBody
+    public List<String> getModelSuggestions(
+            @RequestParam(defaultValue = "") String query,
+            @RequestParam(defaultValue = "") String category,
+            @RequestParam(defaultValue = "") String brand) {
+
+        if (query.isBlank()) {
+            return List.of();
+        }
+
+        return productService.getModelSuggestions(query, category, brand);
     }
 
     @GetMapping("/new")
@@ -185,10 +228,9 @@ public class ProductPageController {
         return "redirect:/products/import";
     }
 
-
     @PostMapping("/export")
     public ResponseEntity<byte[]> exportExcel(
-            @RequestBody List<Long> productIds,
+            @RequestBody ProductListFilterRequest filter,
             Authentication authentication) throws IOException {
 
         User currentUser = userService.getCurrentUser(authentication);
@@ -196,6 +238,11 @@ public class ProductPageController {
         boolean canViewPurchasePrice =
                 currentUser.getRole() == UserRole.ADMIN
                         || currentUser.getRole() == UserRole.OWNER;
+
+        List<Long> productIds = productService.getAllFilteredProducts(filter)
+                .stream()
+                .map(Product::getId)
+                .toList();
 
         byte[] file = excelProductExportService.exportExcel(
                 productIds,
@@ -252,6 +299,5 @@ public class ProductPageController {
             return "redirect:/products?selectedProductId=" + id;
         }
     }
-
 }
 

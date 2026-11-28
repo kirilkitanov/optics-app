@@ -28,4 +28,15 @@ public class SystemController {
 
         return modelAndView;
     }
+
+    @GetMapping("/about")
+    public ModelAndView getAboutPage(Authentication authentication) {
+        ModelAndView modelAndView = new ModelAndView("about");
+        modelAndView.addObject("activeSection", "system");
+        modelAndView.addObject(
+                "currentUser",
+                userService.getCurrentUser(authentication)
+        );
+        return modelAndView;
+    }
 }

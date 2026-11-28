@@ -12,49 +12,6 @@ import java.math.RoundingMode;
 @Service
 public class OrderPricingService {
 
-//        public void calculate(Order order, CreateOrderRequest req) {
-//
-//        BigDecimal totalBeforeDiscount = BigDecimal.ZERO;
-//
-//        for (OrderItem item : order.getItems()) {
-//
-//            BigDecimal lineTotal = item.getSalePriceAtSale()
-//                    .multiply(BigDecimal.valueOf(item.getQuantity()));
-//
-//            BigDecimal costTotal = item.getPurchasePriceAtSale() != null
-//                    ? item.getPurchasePriceAtSale()
-//                    .multiply(BigDecimal.valueOf(item.getQuantity()))
-//                    : BigDecimal.ZERO;
-//
-//            if (item.getPurchasePriceAtSale() != null) {
-//                BigDecimal profit = lineTotal.subtract(costTotal);
-//                item.setProfitAtSale(profit);
-//            } else {
-//                item.setProfitAtSale(null);
-//            }
-//
-//            totalBeforeDiscount = totalBeforeDiscount.add(lineTotal);
-//        }
-//
-//        order.setTotalBeforeDiscount(totalBeforeDiscount);
-//
-//        // default discount
-//        BigDecimal discount = req.getDiscountPercentage() != null
-//                ? req.getDiscountPercentage()
-//                : BigDecimal.ZERO;
-//
-//        if (req.getManualTotal() != null) {
-//            order.setTotal(req.getManualTotal());
-//            order.setDiscountPercentage(
-//                    calculateDiscountFromManual(totalBeforeDiscount, req.getManualTotal())
-//            );
-//            return;
-//        }
-//
-//        order.setDiscountPercentage(discount);
-//        order.setTotal(applyDiscount(totalBeforeDiscount, discount));
-//    }
-
     public void calculate(Order order, CreateOrderRequest req) {
 
         BigDecimal totalBeforeDiscount = BigDecimal.ZERO;

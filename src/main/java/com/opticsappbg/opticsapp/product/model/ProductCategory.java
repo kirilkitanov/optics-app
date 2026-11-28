@@ -8,7 +8,7 @@ import lombok.RequiredArgsConstructor;
 public enum ProductCategory {
     FRAME("Рамка"),
     SUNGLASSES("Слънчеви очила"),
-    LENS("Диоптрично стъкло"),
+    LENS("Стъкла"),
     CONTACT_LENS("Контактна леща"),
     ACCESSORY("Аксесоар");
 

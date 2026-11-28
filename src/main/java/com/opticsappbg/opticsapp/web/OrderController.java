@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 import org.springframework.validation.BindingResult;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -41,7 +40,7 @@ public class OrderController {
     private final ProductService productService;
     private final ExcelOrderExportService excelOrderExportService;
 
-    // 🔹 SHOW FORM
+    // SHOW FORM
     @GetMapping("/new")
     public String showCreateOrderForm(Model model) {
 
@@ -53,7 +52,7 @@ public class OrderController {
         return "orders/new-order";
     }
 
-    // 🔹 CREATE ORDER
+    // CREATE ORDER
     @PostMapping("/new")
     public String createOrder(
             @AuthenticationPrincipal AuthenticationDetails principal,
@@ -102,7 +101,7 @@ public class OrderController {
         model.addAttribute("createOrderRequest", request);
         model.addAttribute(
                 "readOnly",
-                order.getStatus() == OrderStatus.CANCELLED);
+                !orderService.isOrderEditable(order));
         addOrderFormData(model);
 
         return "orders/new-order";
@@ -115,7 +114,8 @@ public class OrderController {
             BindingResult bindingResult, Model model) {
 
         Order existingOrder = orderService.getOrderById(id);
-        if (existingOrder.getStatus() == OrderStatus.CANCELLED) {
+
+        if (!orderService.isOrderEditable(existingOrder)) {
             return "redirect:/orders";
         }
 
@@ -168,38 +168,27 @@ public class OrderController {
             @RequestParam(defaultValue = "0")
             int page,
 
+            @RequestParam(defaultValue = "100")
+            int pageSize,
+
             Model model) {
-
-        int pageSize = 15;
-
-        if (page < 0) {
-            page = 0;
-        }
 
         Page<Order> ordersPage = orderService.searchOrders(
                 search,
                 startDate,
                 endDate,
-                PageRequest.of(page, pageSize)
+                page,
+                pageSize
         );
 
-        if (ordersPage.getTotalPages() > 0
-                && page >= ordersPage.getTotalPages()) {
-
-            page = ordersPage.getTotalPages() - 1;
-
-            ordersPage = orderService.searchOrders(
-                    search,
-                    startDate,
-                    endDate,
-                    PageRequest.of(page, pageSize)
-            );
-        }
+        page = ordersPage.getNumber();
+        pageSize = ordersPage.getSize();
 
         model.addAttribute("orders", ordersPage.getContent());
         model.addAttribute("ordersPage", ordersPage);
         model.addAttribute("currentPage", page);
         model.addAttribute("totalPages", ordersPage.getTotalPages());
+        model.addAttribute("pageSize", pageSize);
 
         model.addAttribute("startDate", startDate);
         model.addAttribute("endDate", endDate);

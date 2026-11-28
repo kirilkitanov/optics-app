@@ -64,6 +64,22 @@ public class StocktakeController {
         return "redirect:/stocktakes";
     }
 
+    @PostMapping("/{id}/remove-zero-difference")
+    public String removeUncountedAndZeroDifferenceItems(
+            @PathVariable Long id,
+            @ModelAttribute StocktakeCountRequest request,
+            RedirectAttributes redirectAttributes) {
+
+        int removed = stocktakeService.removeUncountedAndZeroDifferenceItems(id, request);
+        redirectAttributes.addFlashAttribute(
+                "successMessage",
+                removed == 0
+                        ? "Няма редове без разлика за премахване."
+                        : "Премахнати са " + removed + " реда без разлика."
+        );
+        return "redirect:/stocktakes/" + id;
+    }
+
     @PostMapping("/{id}/import/preview")
     public String previewImport(
             @PathVariable Long id,

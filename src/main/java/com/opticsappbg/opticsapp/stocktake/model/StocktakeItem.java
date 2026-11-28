@@ -1,6 +1,7 @@
 package com.opticsappbg.opticsapp.stocktake.model;
 
 import com.opticsappbg.opticsapp.product.model.Product;
+import java.math.BigDecimal;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -31,6 +32,12 @@ public class StocktakeItem {
     private Integer initialQuantity;
 
     private Integer countedQuantity;
+
+    @Column(name = "purchase_price_at_stocktake", precision = 12, scale = 2)
+    private BigDecimal purchasePriceAtStocktake;
+
+    @Column(name = "retail_price_at_stocktake", precision = 12, scale = 2)
+    private BigDecimal retailPriceAtStocktake;
 
     @Column(nullable = false)
     @Builder.Default

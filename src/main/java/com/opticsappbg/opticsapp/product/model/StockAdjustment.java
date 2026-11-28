@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 @Getter
 @Setter
@@ -31,6 +32,12 @@ public class StockAdjustment {
 
     @Column(nullable = false)
     private Integer difference;
+
+    @Column(name = "purchase_price_at_adjustment", precision = 12, scale = 2)
+    private BigDecimal purchasePriceAtAdjustment;
+
+    @Column(name = "retail_price_at_adjustment", precision = 12, scale = 2)
+    private BigDecimal retailPriceAtAdjustment;
 
     @Column(nullable = false)
     private LocalDateTime createdOn;

@@ -24,7 +24,6 @@ public class LoginController {
         this.orderService = orderService;
     }
 
-    // При стартиране и достъп до началния адрес "/" директно пренасочваме към "/login"
     @GetMapping("/")
     public String getIndexPage() {
         return "redirect:/login";
@@ -43,7 +42,6 @@ public class LoginController {
         return modelAndView;
     }
 
-    // След успешен вход Spring Security пренасочва тук
     @GetMapping("/home")
     public ModelAndView getHomePage(@AuthenticationPrincipal AuthenticationDetails authenticationDetails) {
 

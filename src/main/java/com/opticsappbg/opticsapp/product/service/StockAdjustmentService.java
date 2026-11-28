@@ -65,6 +65,8 @@ public class StockAdjustmentService {
                 .previousQuantity(previousQuantity)
                 .newQuantity(actualNewQuantity)
                 .difference(difference)
+                .purchasePriceAtAdjustment(product.getPurchasePrice())
+                .retailPriceAtAdjustment(product.getRetailPrice())
                 .createdOn(LocalDateTime.now())
                 .reason(request.reason() != null
                         && !request.reason().isBlank()

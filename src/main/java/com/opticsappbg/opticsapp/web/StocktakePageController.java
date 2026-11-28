@@ -75,11 +75,19 @@ public class StocktakePageController {
     @GetMapping("/{id}")
     public String stocktakeDetailsPage(
             @PathVariable Long id,
-            Model model) {
+            Model model,
+            Authentication authentication) {
 
         model.addAttribute(
                 "stocktake",
                 stocktakeService.getStocktakeById(id)
+        );
+
+        User currentUser = userService.getCurrentUser(authentication);
+        model.addAttribute(
+                "canViewPurchasePrice",
+                currentUser.getRole() == UserRole.ADMIN
+                        || currentUser.getRole() == UserRole.OWNER
         );
 
         model.addAttribute(
@@ -94,9 +102,15 @@ public class StocktakePageController {
 
     @GetMapping("/{id}/export")
     public ResponseEntity<byte[]> exportStocktake(
-            @PathVariable Long id) throws IOException {
+            @PathVariable Long id,
+            Authentication authentication) throws IOException {
 
-        byte[] file = excelStocktakeExportService.exportExcel(id);
+        User currentUser = userService.getCurrentUser(authentication);
+        boolean canViewPurchasePrice =
+                currentUser.getRole() == UserRole.ADMIN
+                        || currentUser.getRole() == UserRole.OWNER;
+
+        byte[] file = excelStocktakeExportService.exportExcel(id, canViewPurchasePrice);
 
         return ResponseEntity.ok()
                 .header(
