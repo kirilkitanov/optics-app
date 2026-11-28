@@ -34,7 +34,6 @@ build/
 ### Test Excel files ###
 /delivery test import.xlsx
 /product test import.xlsx
-/logo.png
 
 ### Operating system ###
 .DS_Store

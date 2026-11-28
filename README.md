@@ -1,25 +1,32 @@
 # OpticsApp
 ### Optical Store Management Software
 
-OpticsApp is a web-based application developed to support the daily operations of optical stores.
+OpticsApp is a web-based application designed to support the daily operations of optical stores.
 
-It provides functionality for managing products, stock quantities, customer orders, deliveries, customers, suppliers and payments.
+It provides tools for managing products, inventory, customer orders, deliveries, customers, suppliers, payments, stocktakes and business reports.
 
 The application is designed to run locally, without requiring external hosting or cloud infrastructure. It can be accessed through a web browser on the host computer and from other devices connected to the same local network.
 
 ## Features
 
 - **Product Management** – create, edit and manage products and their characteristics.
-- **Inventory Management** – track product quantities and stock movements.
+- **Inventory Management** – track stock quantities and product movements.
 - **Customer Orders** – create and manage orders, track their status and process payments.
 - **Delivery Management** – manage supplier deliveries, delivery items and purchase prices.
 - **Customer Management** – maintain customer information and order history.
-- **Supplier Management** – manage suppliers and their deliveries.
+- **Supplier Management** – manage supplier information and their deliveries.
 - **Payment Management** – record and manage customer and supplier payments.
+- **Stocktakes** – compare counted stock quantities with system records and calculate inventory differences and values.
+- **Reports and Statistics** – generate reports for business operations, including sales, deliveries, payments, inventory and balances.
+- **Activity History** – track user actions and changes made within the application.
 - **Excel Integration**
-    - Import and export product information.
-    - Import deliveries from Excel files.
-    - Preview delivery data before importing.
+  - Import and export product information.
+  - Import deliveries from Excel files.
+  - Import stocktake data from Excel files.
+  - Export stocktake results and reports to Excel.
+  - Preview delivery data before importing.
+- **Data Backup** – create and manage database backups.
+- **User Management and Access Control** – manage users, assign roles and control access to application features.
 
 ## Architecture
 
@@ -44,14 +51,6 @@ The application follows a layered architecture:
 - Apache POI
 - Maven
 
-## Planned Features
-
-The following features are planned for future development:
-
-- **Inventory Audits** – compare physical stock quantities with system records, both directly in the application and through Excel import/export workflows.
-- **Reports and Statistics** – provide useful business information and summaries.
-- **Activity History** – keep a record of user actions, including who created, modified or deleted records and when.
-
 ## Project Status
 
 OpticsApp is an actively developed project. Its core functionality is implemented, and further improvements and features are planned.
@@ -68,7 +67,7 @@ OpticsApp is an original software project developed by the author.
 
 The source code is publicly available for viewing on GitHub. The project is not distributed under an open-source license.
 
-No license or general permission is granted to reproduce, modify, redistribute or commercially use this software or substantial portions of its source code without the author's prior written permission, except where permitted by applicable law and the rights granted under the GitHub Terms of Service.
+No permission is granted to reproduce, modify, redistribute or commercially use this software or substantial portions of its source code without the author's prior written permission, except where permitted by applicable law and the rights granted under the GitHub Terms of Service.
 
 Third-party libraries and dependencies remain subject to their respective licenses.
 
@@ -79,9 +78,9 @@ Third-party libraries and dependencies remain subject to their respective licens
 
 OpticsApp е уеб базирано приложение, разработено за подпомагане на ежедневната работа на оптичните магазини.
 
-Приложението предоставя функционалности за управление на продукти, наличности, клиентски поръчки, доставки, клиенти, доставчици и плащания.
+То предоставя инструменти за управление на продукти, наличности, клиентски поръчки, доставки, клиенти, доставчици, плащания, ревизии и справки.
 
-Предназначено е за локална работа, без необходимост от външен хостинг или облачна инфраструктура. Достъпът се осъществява през уеб браузър на основния компютър, както и от други устройства, свързани към същата локална мрежа.
+Приложението е предназначено за локална работа, без необходимост от външен хостинг или облачна инфраструктура. Достъпът се осъществява през уеб браузър на основния компютър, както и от други устройства, свързани към същата локална мрежа.
 
 ## Функционалности
 
@@ -92,10 +91,17 @@ OpticsApp е уеб базирано приложение, разработен�
 - **Управление на клиенти** – съхраняване на клиентска информация и история на поръчките.
 - **Управление на доставчици** – информация за доставчиците и техните доставки.
 - **Управление на плащания** – регистриране и управление на плащания от клиенти и към доставчици.
+- **Ревизии** – сравняване на преброените наличности със системните количества и изчисляване на количествените и стойностните разлики.
+- **Справки и статистики** – генериране на справки за дейността на магазина, включително продажби, доставки, плащания, наличности и задължения.
+- **История на действията** – проследяване на потребителските действия и промените в приложението.
 - **Работа с Excel**
-    - Импорт и експорт на продуктова информация.
-    - Импорт на доставки от Excel файлове.
-    - Предварителен преглед на данните преди импортиране на доставка.
+  - Импорт и експорт на продуктова информация.
+  - Импорт на доставки от Excel файлове.
+  - Импорт на данни за ревизии от Excel файлове.
+  - Експорт на резултати от ревизии и справки в Excel.
+  - Предварителен преглед на данните преди импортиране на доставка.
+- **Архивиране на данните** – създаване и управление на резервни копия на базата данни.
+- **Управление на потребители и контрол на достъпа** – управление на потребителите, присвояване на роли и контрол на достъпа до функционалностите на приложението.
 
 ## Архитектура
 
@@ -120,14 +126,6 @@ OpticsApp е уеб базирано приложение, разработен�
 - Apache POI
 - Maven
 
-## Планирани функционалности
-
-Предстои разработването на:
-
-- **Ревизии** – съпоставяне на физическите наличности със системните, както директно в приложението, така и чрез Excel импорт и експорт.
-- **Справки и статистики** – предоставяне на полезна информация и обобщения за дейността на магазина.
-- **История на действията** – журнал на потребителските действия, включващ кой, кога и какво е създал, редактирал или изтрил.
-
 ## Статус на проекта
 
 OpticsApp е проект в активно развитие. Основните функционалности са реализирани, като предстоят допълнителни подобрения и нови възможности.
@@ -144,6 +142,6 @@ OpticsApp е оригинален софтуерен проект, разраб�
 
 Изходният код е публично достъпен за разглеждане в GitHub. Проектът не се разпространява под лиценз за свободен софтуер с отворен код.
 
-Не се предоставя общо разрешение за копиране, промяна, разпространение или комерсиално използване на софтуера или съществени части от неговия изходен код без предварителното писмено съгласие на автора, освен в случаите, разрешени от приложимото законодателство и правата, предоставени съгласно условията на GitHub.
+Не се предоставя разрешение за копиране, промяна, разпространение или комерсиално използване на софтуера или съществени части от неговия изходен код без предварителното писмено съгласие на автора, освен в случаите, разрешени от приложимото законодателство и правата, предоставени съгласно условията на GitHub.
 
 Библиотеките и зависимостите на трети страни остават предмет на съответните им лицензи.
