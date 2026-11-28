@@ -1,42 +1,102 @@
 # OpticsApp
+
 ### Optical Store Management Software
 
-OpticsApp is a web-based application designed to support the daily operations of optical stores.
+OpticsApp is a desktop-oriented web application designed to manage the daily operations of optical stores.
 
-It provides tools for managing products, inventory, customer orders, deliveries, customers, suppliers, payments, stocktakes and business reports.
-
-The application is designed to run locally, without requiring external hosting or cloud infrastructure. It can be accessed through a web browser on the host computer and from other devices connected to the same local network.
+The application runs locally and can be accessed through a web browser on the computer where it is installed, as well as from other devices connected to the same local network.
 
 ## Features
 
-- **Product Management** – create, edit and manage products and their characteristics.
-- **Inventory Management** – track stock quantities and product movements.
-- **Customer Orders** – create and manage orders, track their status and process payments.
-- **Delivery Management** – manage supplier deliveries, delivery items and purchase prices.
-- **Customer Management** – maintain customer information and order history.
-- **Supplier Management** – manage supplier information and their deliveries.
-- **Payment Management** – record and manage customer and supplier payments.
-- **Stocktakes** – compare counted stock quantities with system records and calculate inventory differences and values.
-- **Reports and Statistics** – generate reports for business operations, including sales, deliveries, payments, inventory and balances.
-- **Activity History** – track user actions and changes made within the application.
-- **Excel Integration**
-  - Import and export product information.
-  - Import deliveries from Excel files.
-  - Import stocktake data from Excel files.
-  - Export stocktake results and reports to Excel.
-  - Preview delivery data before importing.
-- **Data Backup** – create and manage database backups.
-- **User Management and Access Control** – manage users, assign roles and control access to application features.
+- **Product Management** – Manage products, categories, brands, models, prices and stock quantities.
+- **Inventory Management** – Track product availability and stock movements.
+- **Customer Orders** – Create, manage and track customer orders.
+- **Delivery Management** – Register and manage product deliveries.
+- **Customer Management** – Maintain customer information and history.
+- **Supplier Management** – Manage suppliers and their information.
+- **Payment Management** – Record and track payments.
+- **Stocktakes** – Perform inventory counts and calculate stock differences.
+- **Reports and Statistics** – Generate reports for sales, deliveries, payments, stock and financial information.
+- **Activity History** – Track important actions performed in the application.
+- **Excel Integration** – Import and export data using Excel files.
+- **Data Backup** – Create and manage database backups.
+- **User Management and Access Control** – Manage application users and their permissions.
+
+## Screenshots
+
+### Home
+
+<p align="center">
+  <img src="screenshots/home.png" alt="Home" width="900">
+</p>
+
+### Product Management
+
+<p align="center">
+  <img src="screenshots/products.png" alt="Product Management" width="900">
+</p>
+
+### Customer Management
+
+<p align="center">
+  <img src="screenshots/customers.png" alt="Customer Management" width="900">
+</p>
+
+### Customer Orders
+
+<p align="center">
+  <img src="screenshots/orders.png" alt="Customer Orders" width="900">
+</p>
+
+### Order Details
+
+<p align="center">
+  <img src="screenshots/order.png" alt="Order Details" width="900">
+</p>
+
+### Delivery Management
+
+<p align="center">
+  <img src="screenshots/deliveries.png" alt="Delivery Management" width="900">
+</p>
+
+### Payment Management
+
+<p align="center">
+  <img src="screenshots/payments.png" alt="Payment Management" width="900">
+</p>
+
+### Stocktakes
+
+<p align="center">
+  <img src="screenshots/stocktake.png" alt="Stocktakes" width="900">
+</p>
+
+### Reports and Statistics
+
+<p align="center">
+  <img src="screenshots/reports1.png" alt="Reports and Statistics" width="900">
+</p>
+
+<p align="center">
+  <img src="screenshots/reports2.png" alt="Reports and Statistics" width="900">
+</p>
+
+### System Management
+
+<p align="center">
+  <img src="screenshots/system.png" alt="System Management" width="900">
+</p>
 
 ## Architecture
 
 The application follows a layered architecture:
 
-- Controller
-- Service
-- Repository
-- Model
-- View
+- **Controller** – Handles HTTP requests and application navigation.
+- **Service** – Contains business logic.
+- **Repository** – Handles database access.
+- **Model** – Represents application entities.
+- **View** – Provides the user interface using Thymeleaf templates.
 
 ## Technologies
 
@@ -53,65 +113,119 @@ The application follows a layered architecture:
 
 ## Project Status
 
-OpticsApp is an actively developed project. Its core functionality is implemented, and further improvements and features are planned.
-
-## Screenshots
-
-Screenshots of the application will be added here.
+OpticsApp is actively developed. Its core functionality has been implemented, and the application continues to be improved.
 
 ## Copyright and Usage
 
 Copyright © 2026 Kiril Kitanov. All rights reserved.
 
-OpticsApp is an original software project developed by the author.
+This repository is public for viewing and evaluation purposes only. The project is not distributed under an open-source license.
 
-The source code is publicly available for viewing on GitHub. The project is not distributed under an open-source license.
-
-No permission is granted to reproduce, modify, redistribute or commercially use this software or substantial portions of its source code without the author's prior written permission, except where permitted by applicable law and the rights granted under the GitHub Terms of Service.
+No permission is granted to copy, modify, distribute, sublicense or use this software for commercial purposes without prior written permission from the author, except where permitted by applicable law and GitHub's Terms of Service.
 
 Third-party libraries and dependencies remain subject to their respective licenses.
 
 ---
 
 # OpticsApp
+
 ### Софтуер за управление на оптични магазини
 
-OpticsApp е уеб базирано приложение, разработено за подпомагане на ежедневната работа на оптичните магазини.
+OpticsApp е настолно ориентирано уеб приложение, предназначено за управление на ежедневната дейност на оптични магазини.
 
-То предоставя инструменти за управление на продукти, наличности, клиентски поръчки, доставки, клиенти, доставчици, плащания, ревизии и справки.
-
-Приложението е предназначено за локална работа, без необходимост от външен хостинг или облачна инфраструктура. Достъпът се осъществява през уеб браузър на основния компютър, както и от други устройства, свързани към същата локална мрежа.
+Приложението работи локално и може да се използва чрез уеб браузър както на компютъра, на който е инсталирано, така и от други устройства, свързани към същата локална мрежа.
 
 ## Функционалности
 
-- **Управление на продукти** – създаване, редактиране и управление на продукти и техните характеристики.
-- **Управление на наличности** – проследяване на количествата и движенията на стоките.
-- **Клиентски поръчки** – създаване и управление на поръчки, проследяване на статуси и обработка на плащания.
-- **Управление на доставки** – управление на доставки от доставчици, артикули и доставни цени.
-- **Управление на клиенти** – съхраняване на клиентска информация и история на поръчките.
-- **Управление на доставчици** – информация за доставчиците и техните доставки.
-- **Управление на плащания** – регистриране и управление на плащания от клиенти и към доставчици.
-- **Ревизии** – сравняване на преброените наличности със системните количества и изчисляване на количествените и стойностните разлики.
-- **Справки и статистики** – генериране на справки за дейността на магазина, включително продажби, доставки, плащания, наличности и задължения.
-- **История на действията** – проследяване на потребителските действия и промените в приложението.
-- **Работа с Excel**
-  - Импорт и експорт на продуктова информация.
-  - Импорт на доставки от Excel файлове.
-  - Импорт на данни за ревизии от Excel файлове.
-  - Експорт на резултати от ревизии и справки в Excel.
-  - Предварителен преглед на данните преди импортиране на доставка.
-- **Архивиране на данните** – създаване и управление на резервни копия на базата данни.
-- **Управление на потребители и контрол на достъпа** – управление на потребителите, присвояване на роли и контрол на достъпа до функционалностите на приложението.
+- **Управление на продукти** – Управление на продукти, категории, марки, модели, цени и наличности.
+- **Управление на складови наличности** – Проследяване на наличностите и движенията на стоките.
+- **Клиентски поръчки** – Създаване, управление и проследяване на клиентски поръчки.
+- **Управление на доставки** – Регистриране и управление на доставки на продукти.
+- **Управление на клиенти** – Съхраняване на информация за клиенти и тяхната история.
+- **Управление на доставчици** – Управление на доставчици и тяхната информация.
+- **Управление на плащания** – Регистриране и проследяване на плащания.
+- **Ревизии** – Извършване на складови ревизии и изчисляване на разликите в наличностите.
+- **Справки и статистики** – Генериране на справки за продажби, доставки, плащания, складови наличности и финансова информация.
+- **История на действията** – Проследяване на важните действия, извършени в приложението.
+- **Работа с Excel** – Импорт и експорт на данни чрез Excel файлове.
+- **Архивиране на данни** – Създаване и управление на резервни копия на базата данни.
+- **Управление на потребители и права за достъп** – Управление на потребителите и техните права в приложението.
+
+## Снимки от приложението
+
+### Начален екран
+
+<p align="center">
+  <img src="screenshots/home.png" alt="Начален екран" width="900">
+</p>
+
+### Управление на продукти
+
+<p align="center">
+  <img src="screenshots/products.png" alt="Управление на продукти" width="900">
+</p>
+
+### Управление на клиенти
+
+<p align="center">
+  <img src="screenshots/customers.png" alt="Управление на клиенти" width="900">
+</p>
+
+### Клиентски поръчки
+
+<p align="center">
+  <img src="screenshots/orders.png" alt="Клиентски поръчки" width="900">
+</p>
+
+### Детайли на поръчка
+
+<p align="center">
+  <img src="screenshots/order.png" alt="Детайли на поръчка" width="900">
+</p>
+
+### Управление на доставки
+
+<p align="center">
+  <img src="screenshots/deliveries.png" alt="Управление на доставки" width="900">
+</p>
+
+### Управление на плащания
+
+<p align="center">
+  <img src="screenshots/payments.png" alt="Управление на плащания" width="900">
+</p>
+
+### Ревизии
+
+<p align="center">
+  <img src="screenshots/stocktake.png" alt="Ревизии" width="900">
+</p>
+
+### Справки и статистики
+
+<p align="center">
+  <img src="screenshots/reports1.png" alt="Справки и статистики" width="900">
+</p>
+
+<p align="center">
+  <img src="screenshots/reports2.png" alt="Справки и статистики" width="900">
+</p>
+
+### Системно управление
+
+<p align="center">
+  <img src="screenshots/system.png" alt="Системно управление" width="900">
+</p>
 
 ## Архитектура
 
-Приложението следва слоеста архитектура:
+Приложението следва многослойна архитектура:
 
-- Controller
-- Service
-- Repository
-- Model
-- View
+- **Controller** – Обработва HTTP заявките и навигацията в приложението.
+- **Service** – Съдържа бизнес логиката.
+- **Repository** – Отговаря за достъпа до базата данни.
+- **Model** – Представя обектите и данните в приложението.
+- **View** – Осигурява потребителския интерфейс чрез Thymeleaf шаблони.
 
 ## Използвани технологии
 
@@ -126,22 +240,16 @@ OpticsApp е уеб базирано приложение, разработен�
 - Apache POI
 - Maven
 
-## Статус на проекта
+## Състояние на проекта
 
-OpticsApp е проект в активно развитие. Основните функционалности са реализирани, като предстоят допълнителни подобрения и нови възможности.
+OpticsApp е в процес на активно разработване. Основните функционалности са реализирани, като приложението продължава да се усъвършенства.
 
-## Снимки от приложението
+## Авторски права и условия за използване
 
-Тук ще бъдат добавени снимки от реалния интерфейс на приложението.
+Copyright © 2026 Kiril Kitanov. Всички права запазени.
 
-## Авторство и условия за използване
+Това хранилище е публично с цел разглеждане и оценка на проекта. Софтуерът не се разпространява под лиценз с отворен код.
 
-Авторско право © 2026 Кирил Китанов. Всички права запазени.
+Не се предоставя разрешение за копиране, промяна, разпространение, сублицензиране или използване на софтуера за търговски цели без предварително писмено разрешение от автора, освен в случаите, допустими от приложимото законодателство и Условията за ползване на GitHub.
 
-OpticsApp е оригинален софтуерен проект, разработен от автора.
-
-Изходният код е публично достъпен за разглеждане в GitHub. Проектът не се разпространява под лиценз за свободен софтуер с отворен код.
-
-Не се предоставя разрешение за копиране, промяна, разпространение или комерсиално използване на софтуера или съществени части от неговия изходен код без предварителното писмено съгласие на автора, освен в случаите, разрешени от приложимото законодателство и правата, предоставени съгласно условията на GitHub.
-
-Библиотеките и зависимостите на трети страни остават предмет на съответните им лицензи.
+Библиотеките и зависимостите на трети страни остават подчинени на съответните им лицензи.
