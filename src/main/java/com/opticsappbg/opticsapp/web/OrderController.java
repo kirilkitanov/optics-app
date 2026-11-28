@@ -173,6 +173,14 @@ public class OrderController {
 
             Model model) {
 
+        if (pageSize != 100 && pageSize != 200) {
+            pageSize = 100;
+        }
+
+        if (page < 0) {
+            page = 0;
+        }
+
         Page<Order> ordersPage = orderService.searchOrders(
                 search,
                 startDate,

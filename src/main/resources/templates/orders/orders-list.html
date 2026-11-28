@@ -32,12 +32,14 @@
 
             <input type="hidden" name="startDate" th:value="${startDate}">
             <input type="hidden" name="endDate" th:value="${endDate}">
+            <input type="hidden" name="pageSize" th:value="${pageSize}">
 
             <button type="submit" class="btn-new-order">Търси</button>
         </form>
     </div>
 
     <form th:action="@{/orders}" method="get" class="date-filter-form">
+        <input type="hidden" name="pageSize" th:value="${pageSize}">
         <input type="date" name="startDate"
                th:value="${startDate}" title="Начална дата">
 
