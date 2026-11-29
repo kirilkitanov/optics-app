@@ -1,4 +1,3 @@
-
 package com.opticsappbg.opticsapp.stocktake.repository;
 
 import com.opticsappbg.opticsapp.stocktake.model.StocktakeItem;

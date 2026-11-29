@@ -1,4 +1,3 @@
-
 package com.opticsappbg.opticsapp.web.dto;
 
 import com.opticsappbg.opticsapp.customer.model.PaymentMethod;

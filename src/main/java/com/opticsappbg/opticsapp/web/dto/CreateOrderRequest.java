@@ -1,6 +1,5 @@
 package com.opticsappbg.opticsapp.web.dto;
 
-
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 

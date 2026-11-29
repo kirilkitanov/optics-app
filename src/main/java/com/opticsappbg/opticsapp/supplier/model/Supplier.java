@@ -1,6 +1,5 @@
 package com.opticsappbg.opticsapp.supplier.model;
 
-
 import jakarta.persistence.*;
         import lombok.*;
 

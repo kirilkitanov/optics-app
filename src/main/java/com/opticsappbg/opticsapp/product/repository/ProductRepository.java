@@ -138,7 +138,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                     CASE p.category
                       WHEN 'FRAME' THEN 'Рамка'
                       WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
-                      WHEN 'LENS' THEN 'Стъкло'
+                      WHEN 'LENS' THEN 'Стъкла'
                       WHEN 'CONTACT_LENS' THEN 'Контактна леща'
                       WHEN 'ACCESSORY' THEN 'Аксесоар'
                       ELSE ''
@@ -182,7 +182,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                     CASE p.category
                       WHEN 'FRAME' THEN 'Рамка'
                       WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
-                      WHEN 'LENS' THEN 'Стъкло'
+                      WHEN 'LENS' THEN 'Стъкла'
                       WHEN 'CONTACT_LENS' THEN 'Контактна леща'
                       WHEN 'ACCESSORY' THEN 'Аксесоар'
                       ELSE ''
@@ -225,7 +225,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                     CASE p.category
                       WHEN 'FRAME' THEN 'Рамка'
                       WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
-                      WHEN 'LENS' THEN 'Стъкло'
+                      WHEN 'LENS' THEN 'Стъкла'
                       WHEN 'CONTACT_LENS' THEN 'Контактна леща'
                       WHEN 'ACCESSORY' THEN 'Аксесоар'
                       ELSE ''

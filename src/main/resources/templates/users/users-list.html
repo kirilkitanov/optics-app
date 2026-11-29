@@ -25,8 +25,8 @@
             </div>
 
             <!-- Съобщения -->
-            <div th:if="${successMessage}" th:text="${successMessage}"></div>
-            <div th:if="${errorMessage}" th:text="${errorMessage}"></div>
+            <div th:if="${successMessage}" th:text="${successMessage}" class="status-completed"></div>
+            <div th:if="${errorMessage}" th:text="${errorMessage}" class="status-cancelled"></div>
 
             <!-- Създаване на потребител -->
             <div class="table-container">

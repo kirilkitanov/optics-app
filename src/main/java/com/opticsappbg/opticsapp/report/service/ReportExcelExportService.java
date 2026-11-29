@@ -254,7 +254,7 @@ public class ReportExcelExportService {
     }
 
     private String opticalValues(ReportRow row) {
-        if (!"Диоптрично стъкло".equals(row.getCategoryName())
+        if (!"Стъкла".equals(row.getCategoryName())
                 && !"Контактна леща".equals(row.getCategoryName())) {
             return "—";
         }
