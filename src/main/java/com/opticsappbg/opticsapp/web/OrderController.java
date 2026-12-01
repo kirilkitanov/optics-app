@@ -44,10 +44,10 @@ public class OrderController {
     @GetMapping("/new")
     public String showCreateOrderForm(Model model) {
 
-        addOrderFormData(model);
         CreateOrderRequest request = new CreateOrderRequest();
         request.getItems().add(new CreateOrderItemRequest());
         model.addAttribute("createOrderRequest", request);
+        addOrderFormData(model);
 
         return "orders/new-order";
     }
@@ -62,6 +62,7 @@ public class OrderController {
 
         if (bindingResult.hasErrors()) {
             addOrderFormData(model);
+            addSelectedCustomer(model, request.getCustomerId());
 
             model.addAttribute(
                     "productError",
@@ -84,6 +85,7 @@ public class OrderController {
         } catch (IllegalArgumentException e) {
 
             addOrderFormData(model);
+            addSelectedCustomer(model, request.getCustomerId());
             model.addAttribute("productError", e.getMessage());
 
             return "orders/new-order";
@@ -103,6 +105,7 @@ public class OrderController {
                 "readOnly",
                 !orderService.isOrderEditable(order));
         addOrderFormData(model);
+        addSelectedCustomer(model, request.getCustomerId());
 
         return "orders/new-order";
     }
@@ -123,6 +126,7 @@ public class OrderController {
 
             model.addAttribute("order", existingOrder);
             addOrderFormData(model);
+            addSelectedCustomer(model, request.getCustomerId());
 
             model.addAttribute(
                     "productError",
@@ -146,6 +150,7 @@ public class OrderController {
 
             model.addAttribute("order", order);
             addOrderFormData(model);
+            addSelectedCustomer(model, request.getCustomerId());
             model.addAttribute("productError", e.getMessage());
 
             return "orders/new-order";
@@ -247,9 +252,17 @@ public class OrderController {
     }
 
     private void addOrderFormData(Model model) {
-        model.addAttribute("customers", customerService.getAllCustomers());
         model.addAttribute("brandModelPairs", productService.getBrandModelPairs());
         model.addAttribute("brands", productService.getUniqueBrandNames());
     }
 
+    private void addSelectedCustomer(Model model, Long customerId) {
+        if (customerId != null) {
+            try {
+                model.addAttribute("selectedCustomer", customerService.getCustomerById(customerId));
+            } catch (IllegalArgumentException ignored) {
+                model.addAttribute("selectedCustomer", null);
+            }
+        }
+    }
 }

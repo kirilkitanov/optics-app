@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import com.opticsappbg.opticsapp.product.model.ProductCategory;
 import com.opticsappbg.opticsapp.web.dto.report.ReportProductFilterOption;
 import com.opticsappbg.opticsapp.web.dto.report.ReportProductOption;
+import com.opticsappbg.opticsapp.web.dto.report.ReportSupplierOption;
+import com.opticsappbg.opticsapp.web.dto.CustomerDto;
 import java.util.List;
 import java.util.Set;
 
@@ -80,6 +82,24 @@ public class ReportController {
                 .body(file);
     }
 
+    @GetMapping("/customers/search")
+    @ResponseBody
+    public org.springframework.data.domain.Page<CustomerDto> searchCustomers(
+            @RequestParam String query,
+            @RequestParam(defaultValue = "0") int page
+    ) {
+        return reportService.searchReportCustomers(query, page);
+    }
+
+    @GetMapping("/suppliers/search")
+    @ResponseBody
+    public org.springframework.data.domain.Page<ReportSupplierOption> searchSuppliers(
+            @RequestParam String query,
+            @RequestParam(defaultValue = "0") int page
+    ) {
+        return reportService.searchReportSuppliers(query, page);
+    }
+
     @GetMapping("/products/filters")
     @ResponseBody
     public List<ReportProductFilterOption> productFilters() {
@@ -110,6 +130,8 @@ public class ReportController {
                 canViewPurchaseValues(user)
         );
         model.addAllAttributes(reportService.getFilterOptions());
+        model.addAttribute("selectedCustomer", reportService.getSelectedCustomer(filter.getCustomerId()));
+        model.addAttribute("selectedSupplier", reportService.getSelectedSupplier(filter.getSupplierId()));
         model.addAttribute("groupings", ReportGrouping.values());
         model.addAttribute("sortFields", ReportSortField.values());
         model.addAttribute("sortDirections", ReportSortDirection.values());

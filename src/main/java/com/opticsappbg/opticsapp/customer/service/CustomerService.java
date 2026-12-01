@@ -8,16 +8,23 @@ import com.opticsappbg.opticsapp.customer.repository.CustomerPaymentRepository;
 import com.opticsappbg.opticsapp.customer.repository.CustomerRepository;
 import com.opticsappbg.opticsapp.order.model.Order;
 import com.opticsappbg.opticsapp.order.model.OrderStatus;
+import com.opticsappbg.opticsapp.order.repository.OrderRepository;
 import com.opticsappbg.opticsapp.web.dto.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +32,7 @@ public class CustomerService {
 
     private final CustomerRepository customerRepository;
     private final CustomerPaymentRepository customerPaymentRepository;
+    private final OrderRepository orderRepository;
     private final ActivityLogService activityLogService;
 
     public List<Customer> getAllCustomers() {
@@ -35,6 +43,23 @@ public class CustomerService {
         return customerRepository.findById(id)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Клиентът не е намерен: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CustomerDto> searchCustomersForOrder(String query, int page) {
+        if (query == null || query.isBlank()) {
+            return Page.empty(PageRequest.of(0, 10));
+        }
+
+        String searchPattern = toCaseInsensitiveGlobPattern(query.trim());
+        Pageable pageable = PageRequest.of(Math.max(page, 0), 10);
+
+        return customerRepository.searchCustomers(searchPattern, pageable)
+                .map(customer -> new CustomerDto(
+                        customer.getId(),
+                        customer.getFullName(),
+                        customer.getPhone()
+                ));
     }
 
     public CustomerDto quickCreateCustomer(CreateCustomerRequest req) {
@@ -106,43 +131,150 @@ public class CustomerService {
     }
 
     @Transactional(readOnly = true)
-    public List<CustomerSummaryDto> getAllCustomerSummaries() {
-        List<Customer> customers = customerRepository.findAll();
+    public Page<CustomerSummaryDto> getCustomerSummaries(
+            String search,
+            String balanceFilter,
+            int page,
+            int pageSize) {
+
+        int normalizedPageSize = pageSize == 200 ? 200 : 100;
+        int normalizedPage = Math.max(page, 0);
+
+        String normalizedFilter = switch (balanceFilter == null ? "all" : balanceFilter) {
+            case "debtors", "no-debt", "creditors" -> balanceFilter;
+            default -> "all";
+        };
+
+        String searchText = search == null || search.isBlank()
+                ? null
+                : search.trim();
+
+        String searchPattern = searchText == null
+                ? null
+                : toCaseInsensitiveGlobPattern(searchText);
+
+        Pageable pageable = PageRequest.of(normalizedPage, normalizedPageSize);
+
+        Page<Customer> customersPage = normalizedFilter.equals("all")
+                ? customerRepository.searchCustomers(searchPattern, pageable)
+                : customerRepository.searchCustomersByBalance(
+                        searchPattern,
+                        normalizedFilter,
+                        pageable
+                );
+
+        if (customersPage.getTotalPages() > 0
+                && normalizedPage >= customersPage.getTotalPages()) {
+            pageable = PageRequest.of(
+                    customersPage.getTotalPages() - 1,
+                    normalizedPageSize
+            );
+
+            customersPage = normalizedFilter.equals("all")
+                    ? customerRepository.searchCustomers(searchPattern, pageable)
+                    : customerRepository.searchCustomersByBalance(
+                            searchPattern,
+                            normalizedFilter,
+                            pageable
+                    );
+        }
+
+        return buildCustomerSummaryPage(customersPage, pageable);
+    }
+
+    private Page<CustomerSummaryDto> buildCustomerSummaryPage(
+            Page<Customer> customersPage,
+            Pageable pageable) {
+
+        List<Customer> customers = customersPage.getContent();
+
+        if (customers.isEmpty()) {
+            return new PageImpl<>(
+                    List.of(),
+                    pageable,
+                    customersPage.getTotalElements()
+            );
+        }
+
+        List<Long> customerIds = customers.stream()
+                .map(Customer::getId)
+                .toList();
+
+        // Зареждаме поръчките само за клиентите от текущата страница.
+        List<Order> orders = orderRepository.findByCustomer_IdIn(customerIds);
+
+        Map<Long, Order> ordersById = new HashMap<>();
+        Map<Long, List<Order>> ordersByCustomer = new HashMap<>();
+
+        for (Order order : orders) {
+            ordersById.put(order.getId(), order);
+            ordersByCustomer
+                    .computeIfAbsent(order.getCustomer().getId(), ignored -> new ArrayList<>())
+                    .add(order);
+        }
+
+        List<Long> orderIds = orders.stream()
+                .map(Order::getId)
+                .toList();
+
+        // Всички плащания за тези поръчки се зареждат с една заявка.
+        List<CustomerPayment> payments = orderIds.isEmpty()
+                ? List.of()
+                : customerPaymentRepository.findByOrder_IdInOrderByPaymentDateAsc(orderIds);
+
+        Map<Long, BigDecimal> paidByCustomer = new HashMap<>();
+        Map<Long, BigDecimal> cancelledPaymentsByCustomer = new HashMap<>();
+
+        for (CustomerPayment payment : payments) {
+            if (payment.getAmount() == null) {
+                continue;
+            }
+
+            Order order = ordersById.get(payment.getOrder().getId());
+            if (order == null) {
+                continue;
+            }
+
+            Long customerId = order.getCustomer().getId();
+
+            if (order.getStatus() == OrderStatus.CANCELLED) {
+                cancelledPaymentsByCustomer.merge(
+                        customerId,
+                        payment.getAmount(),
+                        BigDecimal::add
+                );
+            } else {
+                paidByCustomer.merge(
+                        customerId,
+                        payment.getAmount(),
+                        BigDecimal::add
+                );
+            }
+        }
+
         List<CustomerSummaryDto> summaries = new ArrayList<>();
 
         for (Customer customer : customers) {
-            // Сумата на активните поръчки.
-            BigDecimal totalOrders = customer.getOrders().stream()
+            BigDecimal totalOrders = ordersByCustomer
+                    .getOrDefault(customer.getId(), List.of())
+                    .stream()
                     .filter(order -> order.getStatus() != OrderStatus.CANCELLED)
                     .map(Order::getTotal)
                     .filter(total -> total != null)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            // Всички плащания по активните поръчки.
-            BigDecimal paid = customerPaymentRepository
-                    .findByOrder_Customer_IdAndOrder_StatusNot(
-                            customer.getId(),
-                            OrderStatus.CANCELLED
-                    )
-                    .stream()
-                    .map(CustomerPayment::getAmount)
-                    .filter(amount -> amount != null)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal paid = paidByCustomer.getOrDefault(
+                    customer.getId(),
+                    BigDecimal.ZERO
+            );
 
-            // Нетно получените пари по анулираните поръчки.
-            // От тях се изваждат вече върнатите суми.
-            BigDecimal cancelledPayments = customer.getOrders().stream()
-                    .filter(order -> order.getStatus() == OrderStatus.CANCELLED)
-                    .map(order -> customerPaymentRepository
-                            .findByOrder_IdOrderByPaymentDateDesc(order.getId())
-                            .stream()
-                            .map(CustomerPayment::getAmount)
-                            .filter(amount -> amount != null)
-                            .reduce(BigDecimal.ZERO, BigDecimal::add))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal cancelledPayments = cancelledPaymentsByCustomer.getOrDefault(
+                    customer.getId(),
+                    BigDecimal.ZERO
+            );
 
-            // Положително: клиентът дължи.
-            // Отрицателно: ние дължим на клиента.
+            // Запазваме досегашната формула, включително плащанията
+            // по анулирани поръчки и отрицателните суми за възстановяване.
             BigDecimal outstanding = totalOrders
                     .subtract(paid)
                     .subtract(cancelledPayments);
@@ -155,7 +287,41 @@ public class CustomerService {
             ));
         }
 
-        return summaries;
+        return new PageImpl<>(
+                summaries,
+                pageable,
+                customersPage.getTotalElements()
+        );
+    }
+
+    private String toCaseInsensitiveGlobPattern(String value) {
+        StringBuilder pattern = new StringBuilder("*");
+
+        value.codePoints().forEach(codePoint -> {
+            int lower = Character.toLowerCase(codePoint);
+            int upper = Character.toUpperCase(codePoint);
+
+            if (lower != upper) {
+                pattern.append('[')
+                        .appendCodePoint(lower)
+                        .appendCodePoint(upper)
+                        .append(']');
+            } else {
+                if (codePoint == '*' || codePoint == '?') {
+                    pattern.append('[')
+                            .appendCodePoint(codePoint)
+                            .append(']');
+                } else if (codePoint == '[') {
+                    pattern.append("[[]");
+                } else if (codePoint == ']') {
+                    pattern.append("[]]");
+                } else {
+                    pattern.appendCodePoint(codePoint);
+                }
+            }
+        });
+
+        return pattern.append('*').toString();
     }
 
     @Transactional(readOnly = true)
@@ -197,7 +363,5 @@ public class CustomerService {
 
         return summaries;
     }
-
-
 }
 

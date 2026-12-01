@@ -129,22 +129,32 @@
                     <div class="report-filter-grid report-secondary-filters">
                         <label class="report-customer-filter">
                             <span>Клиент</span>
-                            <select th:field="*{customerId}">
-                                <option value="">Всички клиенти</option>
-                                <option th:each="customer : ${customers}"
-                                        th:value="${customer.id}"
-                                        th:text="${customer.fullName + ' (' + customer.phone + ')'}"></option>
-                            </select>
+                            <div class="report-product-picker">
+                                <input type="text"
+                                       id="reportCustomerSearch"
+                                       class="report-product-search"
+                                       th:attr="data-search-url=@{/reports/customers/search}"
+                                       th:value="${selectedCustomer != null ? selectedCustomer.name + ' (' + selectedCustomer.phoneNumber + ')' : ''}"
+                                       placeholder="Въведи име или телефон..."
+                                       autocomplete="off">
+                                <div class="report-product-suggestions" id="reportCustomerSuggestions" hidden></div>
+                                <input type="hidden" id="reportCustomerId" name="customerId" th:value="${filter.customerId}">
+                            </div>
                         </label>
 
                         <label class="report-supplier-filter">
                             <span>Доставчик</span>
-                            <select th:field="*{supplierId}">
-                                <option value="">Всички доставчици</option>
-                                <option th:each="supplier : ${suppliers}"
-                                        th:value="${supplier.id}"
-                                        th:text="${supplier.companyName}"></option>
-                            </select>
+                            <div class="report-product-picker">
+                                <input type="text"
+                                       id="reportSupplierSearch"
+                                       class="report-product-search"
+                                       th:attr="data-search-url=@{/reports/suppliers/search}"
+                                       th:value="${selectedSupplier != null ? selectedSupplier.companyName : ''}"
+                                       placeholder="Въведи име на доставчик..."
+                                       autocomplete="off">
+                                <div class="report-product-suggestions" id="reportSupplierSuggestions" hidden></div>
+                                <input type="hidden" id="reportSupplierId" name="supplierId" th:value="${filter.supplierId}">
+                            </div>
                         </label>
 
                         <label class="report-user-filter">

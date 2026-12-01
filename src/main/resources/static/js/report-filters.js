@@ -18,6 +18,12 @@ document.addEventListener('DOMContentLoaded', function () {
     const secondaryFilterSection = document.getElementById('reportSecondaryFilterSection');
     const customerFilter = form.querySelector('.report-customer-filter');
     const supplierFilter = form.querySelector('.report-supplier-filter');
+    const customerSearch = document.getElementById('reportCustomerSearch');
+    const customerIdInput = document.getElementById('reportCustomerId');
+    const customerSuggestions = document.getElementById('reportCustomerSuggestions');
+    const supplierSearch = document.getElementById('reportSupplierSearch');
+    const supplierIdInput = document.getElementById('reportSupplierId');
+    const supplierSuggestions = document.getElementById('reportSupplierSuggestions');
     const userFilter = form.querySelector('.report-user-filter');
     const paymentMethodFilter = form.querySelector('.report-payment-method-filter');
     const groupingFilter = form.querySelector('.report-grouping-filter');
@@ -109,6 +115,119 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     sourceInputs.forEach(input => input.addEventListener('change', updateFiltersForSources));
+
+    function setupEntitySearch(input, idInput, suggestions, getLabel) {
+        if (!input || !idInput || !suggestions) return;
+
+        let timer;
+        let sequence = 0;
+        let currentPage = 0;
+        let lastPage = true;
+        let currentItems = [];
+
+        function render(items, append) {
+            if (!append) {
+                currentItems = [];
+                suggestions.replaceChildren();
+            }
+            currentItems = currentItems.concat(items);
+
+            items.forEach(item => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'report-product-suggestion';
+                button.textContent = getLabel(item);
+                button.addEventListener('mousedown', event => event.preventDefault());
+                button.addEventListener('click', () => {
+                    idInput.value = item.id;
+                    input.value = getLabel(item);
+                    suggestions.hidden = true;
+                    suggestions.replaceChildren();
+                });
+                suggestions.appendChild(button);
+            });
+
+            if (!currentItems.length) {
+                const empty = document.createElement('div');
+                empty.className = 'report-product-no-results';
+                empty.textContent = 'Няма намерени резултати.';
+                suggestions.appendChild(empty);
+            }
+
+            if (!lastPage) {
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'report-product-suggestion';
+                more.textContent = 'Покажи още';
+                more.addEventListener('mousedown', event => event.preventDefault());
+                more.addEventListener('click', () => loadPage(currentPage + 1, true));
+                suggestions.appendChild(more);
+            }
+
+            suggestions.hidden = false;
+        }
+
+        async function loadPage(page, append) {
+            const query = input.value.trim();
+            if (query.length < 2) return;
+
+            const request = ++sequence;
+            const params = new URLSearchParams({ query, page: String(page) });
+
+            try {
+                const response = await fetch(input.dataset.searchUrl + '?' + params.toString());
+                if (!response.ok) throw new Error('Search failed');
+                const result = await response.json();
+                if (request !== sequence || input.value.trim() !== query) return;
+
+                currentPage = result.number;
+                lastPage = result.last;
+                render(result.content || [], append);
+            } catch (error) {
+                if (request === sequence) {
+                    suggestions.replaceChildren();
+                    const message = document.createElement('div');
+                    message.className = 'report-product-no-results';
+                    message.textContent = 'Търсенето временно не е достъпно.';
+                    suggestions.appendChild(message);
+                    suggestions.hidden = false;
+                }
+            }
+        }
+
+        input.addEventListener('input', () => {
+            idInput.value = '';
+            clearTimeout(timer);
+            sequence++;
+            const query = input.value.trim();
+            if (query.length < 2) {
+                suggestions.replaceChildren();
+                suggestions.hidden = true;
+                return;
+            }
+            timer = setTimeout(() => loadPage(0, false), 250);
+        });
+
+        const picker = input.closest('.report-product-picker');
+        document.addEventListener('click', event => {
+            if (picker && event.target.closest('.report-product-picker') !== picker) {
+                suggestions.hidden = true;
+            }
+        });
+    }
+
+    setupEntitySearch(
+        customerSearch,
+        customerIdInput,
+        customerSuggestions,
+        customer => customer.name + (customer.phoneNumber ? ' (' + customer.phoneNumber + ')' : '')
+    );
+    setupEntitySearch(
+        supplierSearch,
+        supplierIdInput,
+        supplierSuggestions,
+        supplier => supplier.companyName
+    );
 
     function updatePaymentPicker() {
         if (!paymentSelect || !paymentTrigger || !paymentOptions) return;

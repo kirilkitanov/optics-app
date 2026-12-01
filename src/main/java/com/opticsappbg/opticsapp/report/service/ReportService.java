@@ -1,15 +1,22 @@
 
 package com.opticsappbg.opticsapp.report.service;
 
+import com.opticsappbg.opticsapp.customer.model.Customer;
 import com.opticsappbg.opticsapp.customer.repository.CustomerRepository;
 import com.opticsappbg.opticsapp.product.repository.ProductRepository;
 import com.opticsappbg.opticsapp.report.model.ReportSource;
+import com.opticsappbg.opticsapp.supplier.model.Supplier;
 import com.opticsappbg.opticsapp.supplier.repository.SupplierRepository;
 import com.opticsappbg.opticsapp.user.repository.UserRepository;
 import com.opticsappbg.opticsapp.web.dto.report.ReportFilter;
 import com.opticsappbg.opticsapp.web.dto.report.ReportResult;
 import com.opticsappbg.opticsapp.web.dto.report.ReportProductFilterOption;
 import com.opticsappbg.opticsapp.web.dto.report.ReportProductOption;
+import com.opticsappbg.opticsapp.web.dto.report.ReportSupplierOption;
+import com.opticsappbg.opticsapp.web.dto.CustomerDto;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import com.opticsappbg.opticsapp.product.model.Product;
 import com.opticsappbg.opticsapp.product.model.ProductCategory;
 import java.text.DecimalFormat;
@@ -22,7 +29,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.Comparator;
 import java.util.Map;
 
 @Service
@@ -89,20 +95,87 @@ public class ReportService {
 
     public Map<String, Object> getFilterOptions() {
         return Map.of(
-                "customers",
-                customerRepository.findAll().stream()
-                        .sorted(Comparator.comparing(
-                                customer -> customer.getFullName(),
-                                String.CASE_INSENSITIVE_ORDER
-                        ))
-                        .toList(),
-
-                "suppliers",
-                supplierRepository.findAllByOrderByCompanyNameAsc(),
-
                 "users",
                 userRepository.findAllByOrderByCreatedOnDesc()
         );
+    }
+
+    public Page<CustomerDto> searchReportCustomers(String query, int page) {
+        if (query == null || query.isBlank()) {
+            return Page.empty(PageRequest.of(0, 10));
+        }
+
+        Pageable pageable = PageRequest.of(Math.max(page, 0), 10);
+        return customerRepository.searchCustomers(
+                toCaseInsensitiveGlobPattern(query.trim()),
+                pageable
+        ).map(customer -> new CustomerDto(
+                customer.getId(),
+                customer.getFullName(),
+                customer.getPhone()
+        ));
+    }
+
+    public Page<ReportSupplierOption> searchReportSuppliers(String query, int page) {
+        if (query == null || query.isBlank()) {
+            return Page.empty(PageRequest.of(0, 10));
+        }
+
+        Pageable pageable = PageRequest.of(Math.max(page, 0), 10);
+        return supplierRepository.searchSuppliers(
+                toCaseInsensitiveGlobPattern(query.trim()),
+                pageable
+        ).map(supplier -> new ReportSupplierOption(
+                supplier.getId(),
+                supplier.getCompanyName()
+        ));
+    }
+
+    public CustomerDto getSelectedCustomer(Long id) {
+        if (id == null) return null;
+        return customerRepository.findById(id)
+                .map(customer -> new CustomerDto(
+                        customer.getId(),
+                        customer.getFullName(),
+                        customer.getPhone()
+                ))
+                .orElse(null);
+    }
+
+    public ReportSupplierOption getSelectedSupplier(Long id) {
+        if (id == null) return null;
+        return supplierRepository.findById(id)
+                .map(supplier -> new ReportSupplierOption(
+                        supplier.getId(),
+                        supplier.getCompanyName()
+                ))
+                .orElse(null);
+    }
+
+    private String toCaseInsensitiveGlobPattern(String value) {
+        StringBuilder pattern = new StringBuilder("*");
+
+        value.codePoints().forEach(codePoint -> {
+            int lower = Character.toLowerCase(codePoint);
+            int upper = Character.toUpperCase(codePoint);
+
+            if (lower != upper) {
+                pattern.append('[')
+                        .appendCodePoint(lower)
+                        .appendCodePoint(upper)
+                        .append(']');
+            } else if (codePoint == '*' || codePoint == '?') {
+                pattern.append('[').appendCodePoint(codePoint).append(']');
+            } else if (codePoint == '[') {
+                pattern.append("[[]");
+            } else if (codePoint == ']') {
+                pattern.append("[]]");
+            } else {
+                pattern.appendCodePoint(codePoint);
+            }
+        });
+
+        return pattern.append('*').toString();
     }
     public List<ReportProductFilterOption> getReportProductFilters() {
         return productRepository.findDistinctReportProductFilters().stream()

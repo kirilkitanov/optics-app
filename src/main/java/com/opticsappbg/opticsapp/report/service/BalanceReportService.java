@@ -152,12 +152,10 @@ public class BalanceReportService {
         section.setSource(ReportSource.BALANCES);
         section.setTitle("Задължения към доставчици");
 
-        List<Delivery> deliveries = deliveryRepository.findAllForReport(null, endExclusive)
-                .stream()
-                .filter(delivery -> filter.getSupplierId() == null
-                        || (delivery.getSupplier() != null
-                        && filter.getSupplierId().equals(delivery.getSupplier().getId())))
-                .toList();
+        List<Delivery> deliveries = deliveryRepository.findAllForReportBySupplierId(
+                endExclusive,
+                filter.getSupplierId()
+        );
 
         Map<Long, Balance> balances = new LinkedHashMap<>();
         List<Long> deliveryIds = new ArrayList<>();

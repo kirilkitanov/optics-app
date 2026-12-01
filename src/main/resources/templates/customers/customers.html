@@ -18,26 +18,32 @@
             <div class="content-header">
                 <h1 class="page-title-blue">Клиенти</h1>
 
-                <form class="order-search-form" onsubmit="return false;">
+                <form th:action="@{/customers}" method="get" class="order-search-form">
                     <input type="text"
                            id="customerSearch"
+                           name="search"
                            class="order-search-input"
                            placeholder="име на клиент или телефон"
+                           th:value="${search}"
                            autocomplete="off">
 
-                    <button type="button"
-                            class="btn-new-order"
-                            onclick="filterCustomers()">
-                        Търси
-                    </button>
+                    <input type="hidden" name="filter" th:value="${customerFilter}">
+                    <input type="hidden" name="pageSize" th:value="${pageSize}">
+
+                    <button type="submit" class="btn-new-order">Търси</button>
                 </form>
 
-                <form class="order-search-form" onsubmit="return false;">
-                    <select id="customerFilter" class="status-select customer-filter-select">
-                        <option value="all">Всички клиенти</option>
-                        <option value="debtors">Само длъжници</option>
-                        <option value="no-debt">Без задължения</option>
-                        <option value="creditors">Ние дължим</option>
+                <form th:action="@{/customers}" method="get" class="order-search-form">
+                    <input type="hidden" name="search" th:value="${search}">
+                    <input type="hidden" name="pageSize" th:value="${pageSize}">
+                    <select id="customerFilter"
+                            name="filter"
+                            class="status-select customer-filter-select"
+                            onchange="this.form.submit()">
+                        <option value="all" th:selected="${customerFilter == 'all'}">Всички клиенти</option>
+                        <option value="debtors" th:selected="${customerFilter == 'debtors'}">Само длъжници</option>
+                        <option value="no-debt" th:selected="${customerFilter == 'no-debt'}">Без задължения</option>
+                        <option value="creditors" th:selected="${customerFilter == 'creditors'}">Ние дължим</option>
                     </select>
                 </form>
 
@@ -69,10 +75,7 @@
 
                     <tbody>
                     <tr class="customer-row order-row"
-                        th:each="summary : ${summaries}"
-                        th:attr="data-outstanding=${summary.outstanding},
-                                 data-name=${summary.customer.fullName},
-                                 data-phone=${summary.customer.phone}">
+                        th:each="summary : ${summaries}">
 
                         <td th:text="${summary.customer.fullName}"></td>
                         <td th:text="${summary.customer.phone}"></td>
@@ -81,7 +84,8 @@
 
                         <td th:text="${#numbers.formatDecimal(summary.totalOrders, 1, 'POINT', 2, 'POINT') + ' eur'}"></td>
                         <td th:text="${#numbers.formatDecimal(summary.paid, 1, 'POINT', 2, 'POINT') + ' eur'}"></td>
-                        <td><span th:text="${#numbers.formatDecimal(summary.outstanding, 1, 'POINT', 2, 'POINT') + ' eur'}"
+                        <td>
+                            <span th:text="${#numbers.formatDecimal(summary.outstanding, 1, 'POINT', 2, 'POINT') + ' eur'}"
                                   th:classappend="${summary.outstanding > 0} ? 'status-completed' :
                                                  (${summary.outstanding < 0} ? 'status-cancelled' : '')">
                             </span>
@@ -103,15 +107,55 @@
                     </tr>
 
                     <tr th:if="${#lists.isEmpty(summaries)}">
-                        <td colspan="9">Няма добавени клиенти.</td>
-                    </tr>
-                    <tr id="noCustomerResults" hidden>
-                        <td colspan="8" class="empty-table-message">
+                        <td colspan="9" class="empty-table-message">
                             Няма клиенти, отговарящи на търсенето.
                         </td>
                     </tr>
                     </tbody>
                 </table>
+            </div>
+
+            <div class="pagination-container" th:if="${totalPages > 1}">
+
+                <a th:if="${currentPage > 0}"
+                   th:href="@{/customers(page=${currentPage - 1}, pageSize=${pageSize}, search=${search}, filter=${customerFilter})}"
+                   class="btn-new-order">
+                    ← Предишна
+                </a>
+
+                <form th:action="@{/customers}" method="get">
+                    <input type="hidden" name="pageSize" th:value="${pageSize}">
+                    <input type="hidden" name="search" th:value="${search}">
+                    <input type="hidden" name="filter" th:value="${customerFilter}">
+                    <span class="pagination-info">
+                        Страница
+                        <select name="page" class="status-select" onchange="this.form.submit()"
+                                aria-label="Избор на страница">
+                            <option th:each="pageNumber : ${#numbers.sequence(0, totalPages - 1)}"
+                                    th:value="${pageNumber}"
+                                    th:text="${pageNumber + 1}"
+                                    th:selected="${pageNumber == currentPage}">
+                            </option>
+                        </select>
+                        от <span th:text="${totalPages}"></span>
+                    </span>
+                </form>
+
+                <form th:action="@{/customers}" method="get">
+                    <input type="hidden" name="search" th:value="${search}">
+                    <input type="hidden" name="filter" th:value="${customerFilter}">
+                    <select name="pageSize" class="status-select" onchange="this.form.submit()"
+                            aria-label="Брой клиенти на страница">
+                        <option value="100" th:selected="${pageSize == 100}">100 на страница</option>
+                        <option value="200" th:selected="${pageSize == 200}">200 на страница</option>
+                    </select>
+                </form>
+
+                <a th:if="${currentPage < totalPages - 1}"
+                   th:href="@{/customers(page=${currentPage + 1}, pageSize=${pageSize}, search=${search}, filter=${customerFilter})}"
+                   class="btn-new-order">
+                    Следваща →
+                </a>
             </div>
         </section>
     </div>
@@ -119,39 +163,34 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        const searchInput = document.getElementById('customerSearch');
-        const customerFilter = document.getElementById('customerFilter');
         const customerRows = Array.from(document.querySelectorAll('.customer-row'));
-
+        const searchInput = document.getElementById('customerSearch');
         let selectedIndex = -1;
+        let searchTimeout;
 
-        searchInput.addEventListener('input', filterCustomers);
-        customerFilter.addEventListener('change', filterCustomers);
+        // Запазваме търсенето при писане, но заявката вече се изпълнява в базата.
+        searchInput.addEventListener('input', function () {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(function () {
+                searchInput.form.submit();
+            }, 350);
+        });
 
         customerRows.forEach(function (row) {
             row.addEventListener('click', function (event) {
                 if (event.target.closest('a, select, button, input')) {
                     return;
                 }
-
                 selectRow(row);
             });
         });
 
-        function getVisibleRows() {
-            return customerRows.filter(function (row) {
-                return !row.hidden;
-            });
-        }
-
         function selectRow(row) {
-            const visibleRows = getVisibleRows();
-
             customerRows.forEach(function (item) {
                 item.classList.remove('order-row-selected');
             });
 
-            selectedIndex = visibleRows.indexOf(row);
+            selectedIndex = customerRows.indexOf(row);
 
             if (selectedIndex >= 0) {
                 row.classList.add('order-row-selected');
@@ -164,14 +203,9 @@
 
             if (
                 target.matches('input, textarea, select') ||
-                target.isContentEditable
+                target.isContentEditable ||
+                customerRows.length === 0
             ) {
-                return;
-            }
-
-            const visibleRows = getVisibleRows();
-
-            if (visibleRows.length === 0) {
                 return;
             }
 
@@ -181,70 +215,24 @@
                 if (event.key === 'ArrowDown') {
                     selectedIndex = selectedIndex < 0
                         ? 0
-                        : Math.min(selectedIndex + 1, visibleRows.length - 1);
+                        : Math.min(selectedIndex + 1, customerRows.length - 1);
                 } else {
                     selectedIndex = selectedIndex < 0
-                        ? visibleRows.length - 1
+                        ? customerRows.length - 1
                         : Math.max(selectedIndex - 1, 0);
                 }
 
-                selectRow(visibleRows[selectedIndex]);
+                selectRow(customerRows[selectedIndex]);
             }
 
             if (event.key === 'Enter' && selectedIndex >= 0) {
-                const selectedRow = visibleRows[selectedIndex];
-                const actionLink = selectedRow.querySelector('.btn-table-action');
-
+                const actionLink = customerRows[selectedIndex].querySelector('.btn-table-action');
                 if (actionLink) {
                     event.preventDefault();
                     window.location.href = actionLink.href;
                 }
             }
         });
-
-        filterCustomers();
-
-        function filterCustomers() {
-            const search = searchInput.value.trim().toLocaleLowerCase('bg');
-            const filter = customerFilter.value;
-
-            let visibleCount = 0;
-
-            customerRows.forEach(function (row) {
-                const name = (row.dataset.name || '').toLocaleLowerCase('bg');
-                const phone = (row.dataset.phone || '').toLocaleLowerCase('bg');
-                const outstanding = Number(row.dataset.outstanding || 0);
-
-                const matchesSearch =
-                    name.includes(search) || phone.includes(search);
-
-                let matchesFilter = true;
-
-                if (filter === 'debtors') {
-                    matchesFilter = outstanding > 0;
-                } else if (filter === 'creditors') {
-                    matchesFilter = outstanding < 0;
-                } else if (filter === 'no-debt') {
-                    matchesFilter = outstanding === 0;
-                }
-
-                row.hidden = !(matchesSearch && matchesFilter);
-
-                if (!row.hidden) {
-                    visibleCount++;
-                }
-            });
-
-            customerRows.forEach(function (row) {
-                row.classList.remove('order-row-selected');
-            });
-
-            selectedIndex = -1;
-
-            const noResults = document.getElementById('noCustomerResults');
-            noResults.hidden = customerRows.length === 0 || visibleCount > 0;
-        }
-        window.filterCustomers = filterCustomers;
     });
 </script>
 

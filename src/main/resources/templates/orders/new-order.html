@@ -61,7 +61,8 @@
                                                id="customerSearchInput"
                                                class="status-select"
                                                placeholder="Въведи име или телефон..."
-                                               autocomplete="off">
+                                               autocomplete="off"
+                                               th:value="${selectedCustomer != null ? selectedCustomer.fullName + ' - ' + selectedCustomer.phone : ''}">
 
                                         <div id="customerSearchResults"
                                              class="customer-search-results"
@@ -69,17 +70,10 @@
                                         </div>
                                     </div>
 
-                                    <select id="customerSelect"
-                                            name="customerId"
-                                            class="customer-source-select">
-                                        <option value="">-- Избери клиент --</option>
-
-                                        <option th:each="c : ${customers}"
-                                                th:value="${c.id}"
-                                                th:text="${c.fullName + ' - ' + c.phone}"
-                                                th:selected="${createOrderRequest.customerId == c.id}">
-                                        </option>
-                                    </select>
+                                    <input type="hidden"
+                                           id="customerSelect"
+                                           name="customerId"
+                                           th:value="${createOrderRequest.customerId}">
 
 
                                     <button type="button" class="btn-new-order" onclick="openCustomerModal()">
@@ -566,77 +560,134 @@
 
 
     document.addEventListener('DOMContentLoaded', function () {
-        const select = document.getElementById('customerSelect');
+        const selectedCustomerInput = document.getElementById('customerSelect');
         const searchInput = document.getElementById('customerSearchInput');
         const results = document.getElementById('customerSearchResults');
 
-        if (!select || !searchInput || !results) return;
+        if (!selectedCustomerInput || !searchInput || !results) return;
 
-        // Показваме текущия клиент при редакция на поръчка.
-        function syncSelectedCustomer() {
-            const selectedOption = select.options[select.selectedIndex];
+        let searchTimer;
+        let currentPage = 0;
+        let requestNumber = 0;
 
-            searchInput.value =
-                selectedOption && selectedOption.value
-                    ? selectedOption.text
-                    : '';
+        // При редакция и при повторно показване на невалидна форма
+        // ID-то и показваното име се попълват от сървъра.
+        function addCustomerResult(customer) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'customer-search-result';
+            button.textContent = customer.name + ' - ' + (customer.phoneNumber || '');
+
+            button.addEventListener('click', function () {
+                selectedCustomerInput.value = customer.id;
+                searchInput.value = button.textContent;
+                results.style.display = 'none';
+            });
+
+            results.appendChild(button);
         }
 
-        function renderCustomerResults() {
-            const query = searchInput.value.trim().toLocaleLowerCase('bg');
-            results.innerHTML = '';
+        function showEmptyMessage(message) {
+            const empty = document.createElement('div');
+            empty.className = 'customer-search-empty';
+            empty.textContent = message;
+            results.appendChild(empty);
+        }
 
-            const matches = Array.from(select.options)
-                .filter(option => {
-                    if (!option.value) return false;
+        async function loadCustomerResults(page, append) {
+            const query = searchInput.value.trim();
 
-                    return option.text
-                        .toLocaleLowerCase('bg')
-                        .includes(query);
-                })
-                .slice(0, 10);
-
-            if (matches.length === 0) {
-                const empty = document.createElement('div');
-                empty.className = 'customer-search-empty';
-                empty.textContent = 'Няма намерени клиенти';
-                results.appendChild(empty);
-            } else {
-                matches.forEach(option => {
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.className = 'customer-search-result';
-                    button.textContent = option.text;
-
-                    button.addEventListener('click', function () {
-                        select.value = option.value;
-                        searchInput.value = option.text;
-                        results.style.display = 'none';
-                    });
-
-                    results.appendChild(button);
-                });
+            if (query.length < 2) {
+                results.innerHTML = '';
+                showEmptyMessage('Въведи поне 2 символа за търсене');
+                results.style.display = 'block';
+                return;
             }
 
-            results.style.display = 'block';
+            const thisRequest = ++requestNumber;
+
+            if (!append) {
+                results.innerHTML = '';
+                showEmptyMessage('Търсене...');
+                results.style.display = 'block';
+            }
+
+            try {
+                const params = new URLSearchParams({
+                    query: query,
+                    page: String(page)
+                });
+                const response = await fetch('/customers/search?' + params.toString());
+
+                if (!response.ok) {
+                    throw new Error('Customer search failed: ' + response.status);
+                }
+
+                const data = await response.json();
+
+                // Игнорираме отговор от по-старо търсене.
+                if (thisRequest !== requestNumber || query !== searchInput.value.trim()) {
+                    return;
+                }
+
+                if (!append) {
+                    results.innerHTML = '';
+                }
+
+                if (!data.content || data.content.length === 0) {
+                    if (!append) {
+                        showEmptyMessage('Няма намерени клиенти');
+                    }
+                    return;
+                }
+
+                data.content.forEach(addCustomerResult);
+
+                const oldLoadMore = results.querySelector('.customer-search-more');
+                if (oldLoadMore) oldLoadMore.remove();
+
+                if (!data.last) {
+                    const moreButton = document.createElement('button');
+                    moreButton.type = 'button';
+                    moreButton.className = 'customer-search-result customer-search-more';
+                    moreButton.textContent = 'Покажи още';
+                    moreButton.addEventListener('click', function () {
+                        moreButton.disabled = true;
+                        currentPage = page + 1;
+                        loadCustomerResults(currentPage, true);
+                    });
+                    results.appendChild(moreButton);
+                }
+            } catch (error) {
+                console.error('Грешка при търсене на клиент:', error);
+                if (thisRequest === requestNumber) {
+                    results.innerHTML = '';
+                    showEmptyMessage('Грешка при зареждане на клиентите');
+                }
+            }
         }
 
         searchInput.addEventListener('input', function () {
-            // Не допускаме да остане избран стар клиент,
-            // докато потребителят въвежда ново търсене.
-            select.value = '';
-            renderCustomerResults();
+            // При промяна на текста старият избор вече не е валиден.
+            selectedCustomerInput.value = '';
+            currentPage = 0;
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () {
+                loadCustomerResults(0, false);
+            }, 300);
         });
 
-        searchInput.addEventListener('focus', renderCustomerResults);
+        searchInput.addEventListener('focus', function () {
+            if (searchInput.value.trim().length >= 2 && !selectedCustomerInput.value) {
+                loadCustomerResults(0, false);
+            }
+        });
 
         document.addEventListener('click', function (event) {
             if (!event.target.closest('.customer-search')) {
                 results.style.display = 'none';
             }
         });
-
-        syncSelectedCustomer();
     });
 
 </script>
@@ -672,15 +723,11 @@
                 return res.json();
             })
             .then(data => {
-                const select = document.getElementById("customerSelect");
-                const option = document.createElement("option");
-                option.value = data.id;
-                option.text = data.name + " - " + data.phoneNumber;
+                const selectedCustomerInput = document.getElementById("customerSelect");
+                const selectedCustomerText = data.name + " - " + data.phoneNumber;
 
-                select.appendChild(option);
-                select.value = data.id;
-
-                document.getElementById('customerSearchInput').value = option.text;
+                selectedCustomerInput.value = data.id;
+                document.getElementById('customerSearchInput').value = selectedCustomerText;
                 document.getElementById('customerSearchResults').style.display = 'none';
 
                 document.getElementById("newCustomerName").value = "";

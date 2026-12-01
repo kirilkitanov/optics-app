@@ -53,6 +53,21 @@ public interface DeliveryRepository extends JpaRepository<Delivery, Long> {
     );
 
     @Query("""
+    SELECT DISTINCT d FROM Delivery d
+    JOIN FETCH d.supplier s
+    LEFT JOIN FETCH d.createdBy
+    LEFT JOIN FETCH d.items i
+    LEFT JOIN FETCH i.product
+    WHERE (:endDate IS NULL OR d.invoiceDate < :endDate)
+      AND (:supplierId IS NULL OR s.id = :supplierId)
+    ORDER BY d.invoiceDate DESC
+    """)
+    List<Delivery> findAllForReportBySupplierId(
+            @Param("endDate") LocalDateTime endDate,
+            @Param("supplierId") Long supplierId
+    );
+
+    @Query("""
     SELECT d FROM Delivery d
     JOIN FETCH d.supplier s
     WHERE (:startDate IS NULL OR d.invoiceDate >= :startDate)

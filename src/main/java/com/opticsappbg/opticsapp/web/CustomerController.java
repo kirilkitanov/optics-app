@@ -7,6 +7,7 @@ import com.opticsappbg.opticsapp.user.model.User;
 import com.opticsappbg.opticsapp.user.service.UserService;
 import com.opticsappbg.opticsapp.web.dto.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -29,12 +30,37 @@ public class CustomerController {
         return customerService.quickCreateCustomer(req);
     }
 
+    @GetMapping("/customers/search")
+    @ResponseBody
+    public Page<CustomerDto> searchCustomersForOrder(
+            @RequestParam(defaultValue = "") String query,
+            @RequestParam(defaultValue = "0") int page) {
+        return customerService.searchCustomersForOrder(query, page);
+    }
+
     @GetMapping("/customers")
-    public String customers(Model model) {
-        model.addAttribute(
-                "summaries",
-                customerService.getAllCustomerSummaries()
+    public String customers(
+            @RequestParam(defaultValue = "") String search,
+            @RequestParam(defaultValue = "all") String filter,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int pageSize,
+            Model model) {
+
+        Page<CustomerSummaryDto> summaries = customerService.getCustomerSummaries(
+                search,
+                filter,
+                page,
+                pageSize
         );
+
+        model.addAttribute("summaries", summaries.getContent());
+        model.addAttribute("search", search);
+        model.addAttribute("customerFilter", filter);
+        model.addAttribute("currentPage", summaries.getNumber());
+        model.addAttribute("pageSize", summaries.getSize());
+        model.addAttribute("totalPages", summaries.getTotalPages());
+        model.addAttribute("totalCustomers", summaries.getTotalElements());
+
         return "customers/customers";
     }
 
@@ -150,7 +176,6 @@ public class CustomerController {
         return "redirect:/customers/" + customerId;
     }
 
-
     @PostMapping("/customers/{customerId}/orders/{orderId}/payments/{paymentId}/edit")
     public String editPayment(
             @PathVariable Long customerId,
@@ -200,5 +225,4 @@ public class CustomerController {
 
         return "redirect:/customers/" + customerId;
     }
-
 }
