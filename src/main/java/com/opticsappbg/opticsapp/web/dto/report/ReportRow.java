@@ -22,6 +22,7 @@ public class ReportRow {
 
     private Long productId;
     private String productName;
+    private String note;
     private String categoryName;
 
     private Long customerId;

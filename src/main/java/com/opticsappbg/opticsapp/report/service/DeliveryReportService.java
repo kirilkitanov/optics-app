@@ -279,6 +279,7 @@ public class DeliveryReportService {
 
         row.setProductId(product.getId());
         row.setProductName(buildProductName(product));
+        row.setNote(product.getNote());
         row.setCategoryName(product.getCategory() == null
                 ? null : product.getCategory().getDisplayName());
         long quantity = item.getQuantity() == null ? 0L : item.getQuantity().longValue();

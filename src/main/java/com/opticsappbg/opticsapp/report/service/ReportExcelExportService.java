@@ -205,6 +205,10 @@ public class ReportExcelExportService {
             } else if (grouping != ReportGrouping.CUSTOMER) {
                 add(c, "Група", ReportRow::getGroupLabel);
             }
+            if (grouping == ReportGrouping.PRODUCT && filter.getProductIds() != null
+                    && !filter.getProductIds().isEmpty()) {
+                add(c, "Бележка", r -> r.getProductId() == null ? "—" : r.getNote());
+            }
             add(c, "Бройки", r -> groupTotal(r, ReportTotals::getQuantity), ReportTotals::getQuantity);
             if (canViewPurchaseValues && source == ReportSource.SALES) {
                 add(c, "Печалба", r -> groupTotal(r, ReportTotals::getProfit), ReportTotals::getProfit);
@@ -230,6 +234,7 @@ public class ReportExcelExportService {
         add(c, "Документ №", ReportRow::getDocumentNumber);
         add(c, "Тип", ReportRow::getDocumentType);
         add(c, "Продукт", ReportRow::getProductName);
+        add(c, "Бележка", ReportRow::getNote);
         add(c, "S / C / A / P", r -> opticalValues(r));
         if (source == ReportSource.SALES) add(c, "Текуща цена на дребно", ReportRow::getCurrentRetailPrice);
         if (canViewPurchaseValues) add(c, "Текуща доставна цена", ReportRow::getCurrentPurchasePrice);

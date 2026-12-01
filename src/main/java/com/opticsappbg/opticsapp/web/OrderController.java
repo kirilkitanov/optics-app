@@ -5,7 +5,6 @@ import com.opticsappbg.opticsapp.order.model.Order;
 import com.opticsappbg.opticsapp.order.model.OrderStatus;
 import com.opticsappbg.opticsapp.order.service.ExcelOrderExportService;
 import com.opticsappbg.opticsapp.order.service.OrderService;
-import com.opticsappbg.opticsapp.product.service.ProductService;
 import com.opticsappbg.opticsapp.security.AuthenticationDetails;
 import com.opticsappbg.opticsapp.user.model.User;
 import com.opticsappbg.opticsapp.user.service.UserService;
@@ -37,7 +36,6 @@ public class OrderController {
     private final OrderService orderService;
     private final CustomerService customerService;
     private final UserService userService;
-    private final ProductService productService;
     private final ExcelOrderExportService excelOrderExportService;
 
     // SHOW FORM
@@ -47,7 +45,6 @@ public class OrderController {
         CreateOrderRequest request = new CreateOrderRequest();
         request.getItems().add(new CreateOrderItemRequest());
         model.addAttribute("createOrderRequest", request);
-        addOrderFormData(model);
 
         return "orders/new-order";
     }
@@ -61,7 +58,7 @@ public class OrderController {
             Model model){
 
         if (bindingResult.hasErrors()) {
-            addOrderFormData(model);
+
             addSelectedCustomer(model, request.getCustomerId());
 
             model.addAttribute(
@@ -84,7 +81,6 @@ public class OrderController {
 
         } catch (IllegalArgumentException e) {
 
-            addOrderFormData(model);
             addSelectedCustomer(model, request.getCustomerId());
             model.addAttribute("productError", e.getMessage());
 
@@ -104,7 +100,7 @@ public class OrderController {
         model.addAttribute(
                 "readOnly",
                 !orderService.isOrderEditable(order));
-        addOrderFormData(model);
+
         addSelectedCustomer(model, request.getCustomerId());
 
         return "orders/new-order";
@@ -125,7 +121,7 @@ public class OrderController {
         if (bindingResult.hasErrors()) {
 
             model.addAttribute("order", existingOrder);
-            addOrderFormData(model);
+
             addSelectedCustomer(model, request.getCustomerId());
 
             model.addAttribute(
@@ -149,7 +145,7 @@ public class OrderController {
             Order order = orderService.getOrderById(id);
 
             model.addAttribute("order", order);
-            addOrderFormData(model);
+
             addSelectedCustomer(model, request.getCustomerId());
             model.addAttribute("productError", e.getMessage());
 
@@ -249,11 +245,6 @@ public class OrderController {
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 ))
                 .body(excelFile);
-    }
-
-    private void addOrderFormData(Model model) {
-        model.addAttribute("brandModelPairs", productService.getBrandModelPairs());
-        model.addAttribute("brands", productService.getUniqueBrandNames());
     }
 
     private void addSelectedCustomer(Model model, Long customerId) {

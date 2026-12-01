@@ -21,6 +21,21 @@ public class ProductController {
 
     private final ProductService productService;
 
+    @GetMapping("/brand-suggestions")
+    public List<String> brandSuggestions(
+            @RequestParam String query,
+            @RequestParam String category) {
+        return productService.getBrandSuggestions(query, category);
+    }
+
+    @GetMapping("/order-model-suggestions")
+    public List<String> modelSuggestions(
+            @RequestParam String query,
+            @RequestParam String category,
+            @RequestParam String brand) {
+        return productService.getModelSuggestions(query, category, brand);
+    }
+
     @GetMapping("/lookup")
     public List<ProductLookupResponse> productLookup(
             @RequestParam ProductCategory category,

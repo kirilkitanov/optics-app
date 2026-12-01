@@ -354,6 +354,7 @@ public class SalesReportService {
 
         row.setProductId(product.getId());
         row.setProductName(buildProductName(product));
+        row.setNote(product.getNote());
 
         row.setCategoryName(product.getCategory() != null
                 ? product.getCategory().getDisplayName()

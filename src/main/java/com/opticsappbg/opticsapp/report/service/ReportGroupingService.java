@@ -48,6 +48,12 @@ public class ReportGroupingService {
             groupRow.setGroupLabel(getGroupLabel(first, grouping));
             groupRow.setTotals(calculateTotals(groupRows));
             groupRow.setChildren(new ArrayList<>(groupRows));
+            Long groupProductId = first.getProductId();
+            if (groupProductId != null && groupRows.stream()
+                    .allMatch(row -> groupProductId.equals(row.getProductId()))) {
+                groupRow.setProductId(groupProductId);
+                groupRow.setNote(first.getNote());
+            }
             setCommonUser(groupRow, groupRows);
 
             if (grouping == ReportGrouping.DOCUMENT) {

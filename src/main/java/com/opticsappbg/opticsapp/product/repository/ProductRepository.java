@@ -81,18 +81,33 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<String> findDistinctBrandsByCategory(@Param("category") String category);
 
     @Query(value = """
+            SELECT DISTINCT brand
+            FROM products
+            WHERE brand IS NOT NULL
+              AND TRIM(brand) != ''
+              AND brand GLOB :queryPattern
+              AND (:category = '' OR category = :category)
+            ORDER BY brand COLLATE NOCASE
+            LIMIT 10
+            """, nativeQuery = true)
+    List<String> findDistinctBrandsContaining(
+            @Param("queryPattern") String queryPattern,
+            @Param("category") String category
+    );
+
+    @Query(value = """
             SELECT DISTINCT model
             FROM products
             WHERE model IS NOT NULL
               AND TRIM(model) != ''
-              AND lower(model) LIKE '%' || lower(:query) || '%'
+              AND model GLOB :queryPattern
               AND (:category = '' OR category = :category)
               AND (:brand = '' OR brand = :brand)
             ORDER BY model COLLATE NOCASE
-            LIMIT 15
+            LIMIT 10
             """, nativeQuery = true)
     List<String> findDistinctModelsContaining(
-            @Param("query") String query,
+            @Param("queryPattern") String queryPattern,
             @Param("category") String category,
             @Param("brand") String brand
     );

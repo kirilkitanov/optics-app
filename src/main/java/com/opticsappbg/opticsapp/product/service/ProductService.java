@@ -351,15 +351,60 @@ public class ProductService {
         return productRepository.findAll();
     }
 
+    public List<String> getBrandSuggestions(String query, String category) {
+        if (query == null || query.isBlank() || category == null || category.isBlank()) {
+            return List.of();
+        }
+
+        return productRepository.findDistinctBrandsContaining(
+                toCaseInsensitiveGlobPattern(query.trim()),
+                normalizeCategoryFilter(category)
+        );
+    }
+
     public List<String> getModelSuggestions(
             String query,
             String category,
             String brand) {
+        if (query == null || query.isBlank()
+                || category == null || category.isBlank()
+                || brand == null || brand.isBlank()) {
+            return List.of();
+        }
+
         return productRepository.findDistinctModelsContaining(
-                query.trim(),
+                toCaseInsensitiveGlobPattern(query.trim()),
                 normalizeCategoryFilter(category),
                 cleanFilter(brand)
         );
+    }
+
+    private String toCaseInsensitiveGlobPattern(String value) {
+        StringBuilder pattern = new StringBuilder("*");
+
+        value.codePoints().forEach(codePoint -> {
+            int lower = Character.toLowerCase(codePoint);
+            int upper = Character.toUpperCase(codePoint);
+
+            if (lower != upper) {
+                pattern.append('[')
+                        .appendCodePoint(lower)
+                        .appendCodePoint(upper)
+                        .append(']');
+            } else if (codePoint == '*' || codePoint == '?') {
+                pattern.append('[')
+                        .appendCodePoint(codePoint)
+                        .append(']');
+            } else if (codePoint == '[') {
+                pattern.append("[[]");
+            } else if (codePoint == ']') {
+                pattern.append("[]]");
+            } else {
+                pattern.appendCodePoint(codePoint);
+            }
+        });
+
+        return pattern.append('*').toString();
     }
 
     public List<String> getBrandNamesForCategory(String category) {
