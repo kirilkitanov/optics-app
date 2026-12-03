@@ -16,19 +16,19 @@ import com.opticsappbg.opticsapp.activity.service.ActivityLogService;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Locale;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -248,31 +248,54 @@ public class DeliveryService {
             LocalDate endDate,
             Pageable pageable) {
 
-        List<Delivery> filteredDeliveries = searchAllDeliveries(
-                search,
-                startDate,
-                endDate
+        String searchPattern = search == null || search.isBlank()
+                ? null
+                : toCaseInsensitiveGlobPattern(search.trim());
+
+        DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+        String start = startDate != null
+                ? startDate.atStartOfDay().format(dateTimeFormatter)
+                : null;
+
+        String end = endDate != null
+                ? endDate.plusDays(1).atStartOfDay().format(dateTimeFormatter)
+                : null;
+
+        return deliveryRepository.searchDeliveries(
+                searchPattern,
+                start,
+                end,
+                pageable
         );
+    }
 
-        int totalElements = filteredDeliveries.size();
+    private String toCaseInsensitiveGlobPattern(String value) {
+        StringBuilder pattern = new StringBuilder("*");
 
-        int start = (int) Math.min(
-                pageable.getOffset(),
-                totalElements
-        );
+        value.codePoints().forEach(codePoint -> {
+            int lower = Character.toLowerCase(codePoint);
+            int upper = Character.toUpperCase(codePoint);
 
-        int end = Math.min(
-                start + pageable.getPageSize(),
-                totalElements
-        );
+            if (lower != upper) {
+                pattern.append('[')
+                        .appendCodePoint(lower)
+                        .appendCodePoint(upper)
+                        .append(']');
+            } else if (codePoint == '*' || codePoint == '?') {
+                pattern.append('[')
+                        .appendCodePoint(codePoint)
+                        .append(']');
+            } else if (codePoint == '[') {
+                pattern.append("[[]");
+            } else if (codePoint == ']') {
+                pattern.append("[]]");
+            } else {
+                pattern.appendCodePoint(codePoint);
+            }
+        });
 
-        List<Delivery> pageContent = filteredDeliveries.subList(start, end);
-
-        return new PageImpl<>(
-                pageContent,
-                pageable,
-                totalElements
-        );
+        return pattern.append('*').toString();
     }
 
     @Transactional
@@ -609,5 +632,4 @@ public class DeliveryService {
                 ? -quantity
                 : quantity;
     }
-
 }

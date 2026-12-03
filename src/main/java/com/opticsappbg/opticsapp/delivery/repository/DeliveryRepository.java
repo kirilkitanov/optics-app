@@ -1,6 +1,7 @@
 package com.opticsappbg.opticsapp.delivery.repository;
 
 import com.opticsappbg.opticsapp.delivery.model.Delivery;
+import com.opticsappbg.opticsapp.web.dto.SupplierAmountTotalDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,27 +14,55 @@ import java.util.Optional;
 
 public interface DeliveryRepository extends JpaRepository<Delivery, Long> {
 
-    @Query("""
-        SELECT d FROM Delivery d
-        JOIN d.supplier s
-        WHERE (
-            :search IS NULL
-            OR LOWER(d.invoiceNumber) LIKE LOWER(CONCAT('%', :search, '%'))
-            OR LOWER(s.companyName) LIKE LOWER(CONCAT('%', :search, '%'))
-        )
-        AND (:startDate IS NULL OR d.invoiceDate >= :startDate)
-        AND (:endDate IS NULL OR d.invoiceDate < :endDate)
-        ORDER BY d.invoiceDate DESC
-        """)
-
+    @Query(
+        value = """
+            SELECT d.*
+            FROM deliveries d
+            JOIN suppliers s ON s.id = d.supplier_id
+            WHERE (
+                :searchPattern IS NULL
+                OR d.invoice_number GLOB :searchPattern
+                OR s.company_name GLOB :searchPattern
+            )
+            AND (:startDate IS NULL OR d.invoice_date >= :startDate)
+            AND (:endDate IS NULL OR d.invoice_date < :endDate)
+            ORDER BY d.invoice_date DESC, d.id DESC
+            """,
+        countQuery = """
+            SELECT COUNT(*)
+            FROM deliveries d
+            JOIN suppliers s ON s.id = d.supplier_id
+            WHERE (
+                :searchPattern IS NULL
+                OR d.invoice_number GLOB :searchPattern
+                OR s.company_name GLOB :searchPattern
+            )
+            AND (:startDate IS NULL OR d.invoice_date >= :startDate)
+            AND (:endDate IS NULL OR d.invoice_date < :endDate)
+            """,
+        nativeQuery = true
+    )
     Page<Delivery> searchDeliveries(
-            @Param("search") String search,
-            @Param("startDate") LocalDateTime startDate,
-            @Param("endDate") LocalDateTime endDate,
+            @Param("searchPattern") String searchPattern,
+            @Param("startDate") String startDate,
+            @Param("endDate") String endDate,
             Pageable pageable
     );
 
     List<Delivery> findBySupplier_Id(Long supplierId);
+
+    @Query("""
+    SELECT new com.opticsappbg.opticsapp.web.dto.SupplierAmountTotalDto(
+        d.supplier.id, SUM(d.totalAmount)
+    )
+    FROM Delivery d
+    WHERE d.supplier.id IN :supplierIds
+    GROUP BY d.supplier.id
+    """)
+    List<SupplierAmountTotalDto> sumTotalAmountsBySupplierIds(
+            @Param("supplierIds") List<Long> supplierIds
+    );
+
 
     Optional<Delivery> findFirstByItems_Product_IdOrderByInvoiceDateDescIdDesc(Long productId);
 

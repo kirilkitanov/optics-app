@@ -59,22 +59,28 @@
                     <div class="delivery-supplier-fields">
 
                         <div class="form-group">
-                            <label class="form-label" for="supplierId">
+                            <label class="form-label" for="supplierSearch">
                                 Доставчик
                             </label>
 
-                            <select id="supplierId"
-                                    name="supplierId"
-                                    class="status-select"
-                                    required>
-                                <option value="">-- Избери доставчик --</option>
+                            <div style="position: relative;">
+                                <input type="text"
+                                       id="supplierSearch"
+                                       class="status-select"
+                                       autocomplete="off"
+                                       placeholder="Въведи име, ЕИК или телефон"
+                                       th:value="${selectedSupplier != null ? selectedSupplier.companyName : ''}"
+                                       required>
 
-                                <option th:each="supplier : ${suppliers}"
-                                        th:value="${supplier.id}"
-                                        th:text="${supplier.companyName}"
-                                        th:selected="${createDeliveryRequest.supplierId == supplier.id}">
-                                </option>
-                            </select>
+                                <input type="hidden"
+                                       id="supplierId"
+                                       name="supplierId"
+                                       th:value="${createDeliveryRequest.supplierId}">
+
+                                <div id="supplierSuggestions"
+                                     style="display:none; position:absolute; z-index:1000; top:100%; left:0; right:0; max-height:240px; overflow-y:auto; background:#fff; border:1px solid #ccc; box-shadow:0 4px 8px rgba(0,0,0,.12);">
+                                </div>
+                            </div>
                         </div>
 
                         <div class="form-group">
@@ -219,7 +225,7 @@
                                            th:value="${item.brand}"
                                            class="status-select brand-input"
                                            list="brandSuggestions"
-                                           oninput="updateModelsForCurrentRow(this)"
+                                           oninput="loadBrandSuggestions(this)"
                                            onchange="checkProductByCharacteristics(this)"
                                            required>
                                 </div>
@@ -231,7 +237,7 @@
                                            th:value="${item.model}"
                                            class="status-select model-input"
                                            list="modelSuggestions"
-                                           onfocus="filterModelsForCurrentRow(this)"
+                                           oninput="loadModelSuggestions(this)"
                                            onchange="checkProductByCharacteristics(this)">
                                 </div>
 
@@ -321,9 +327,7 @@
 
                     </div>
 
-                    <datalist id="brandSuggestions">
-                        <option th:each="b : ${brands}" th:value="${b}"></option>
-                    </datalist>
+                    <datalist id="brandSuggestions"></datalist>
 
                     <datalist id="modelSuggestions"></datalist>
 
@@ -401,7 +405,124 @@
 </div>
 
 <script th:inline="javascript">
-    const brandModelPairs = /*[[${brandModelPairs}]]*/ [];
+    let supplierSearchPage = 0;
+    let supplierSearchQuery = '';
+    let supplierSearchHasMore = false;
+    let supplierSearchTimer = null;
+    let supplierSearchRequestId = 0;
+
+    const supplierSearchInput = document.getElementById('supplierSearch');
+    const supplierIdInput = document.getElementById('supplierId');
+    const supplierSuggestionsBox = document.getElementById('supplierSuggestions');
+
+    function hideSupplierSuggestions() {
+        supplierSuggestionsBox.style.display = 'none';
+    }
+
+    function chooseSupplier(supplier) {
+        supplierSearchInput.value = supplier.companyName;
+        supplierIdInput.value = supplier.id;
+        supplierSearchQuery = '';
+        hideSupplierSuggestions();
+    }
+
+    function renderSupplierSuggestions(results, append) {
+        if (!append) {
+            supplierSuggestionsBox.innerHTML = '';
+        }
+
+        results.forEach(supplier => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'product-selection-item';
+            button.style.display = 'block';
+            button.style.width = '100%';
+            button.style.textAlign = 'left';
+            button.textContent = supplier.companyName;
+            button.addEventListener('click', () => chooseSupplier(supplier));
+            supplierSuggestionsBox.appendChild(button);
+        });
+
+        const oldMoreButton = supplierSuggestionsBox.querySelector('.supplier-show-more');
+        if (oldMoreButton) oldMoreButton.remove();
+
+        if (supplierSearchHasMore) {
+            const moreButton = document.createElement('button');
+            moreButton.type = 'button';
+            moreButton.className = 'product-selection-item supplier-show-more';
+            moreButton.style.display = 'block';
+            moreButton.style.width = '100%';
+            moreButton.textContent = 'Покажи още';
+            moreButton.addEventListener('click', () => loadSupplierSuggestions(true));
+            supplierSuggestionsBox.appendChild(moreButton);
+        }
+
+        supplierSuggestionsBox.style.display =
+            supplierSuggestionsBox.children.length ? 'block' : 'none';
+    }
+
+    async function loadSupplierSuggestions(loadMore) {
+        if (!supplierSearchQuery) return;
+
+        if (loadMore) {
+            supplierSearchPage++;
+        } else {
+            supplierSearchPage = 0;
+        }
+
+        const requestId = ++supplierSearchRequestId;
+        const requestedQuery = supplierSearchQuery;
+
+        try {
+            const params = new URLSearchParams({
+                query: requestedQuery,
+                page: String(supplierSearchPage)
+            });
+            const response = await fetch('/deliveries/suppliers/search?' + params.toString());
+            if (!response.ok) return;
+
+            const data = await response.json();
+            if (requestId !== supplierSearchRequestId
+                    || requestedQuery !== supplierSearchQuery) {
+                return;
+            }
+
+            supplierSearchHasMore = data.hasMore;
+            renderSupplierSuggestions(data.results, loadMore);
+        } catch (error) {
+            console.error('Грешка при търсене на доставчици:', error);
+        }
+    }
+
+    supplierSearchInput.addEventListener('input', function () {
+        supplierIdInput.value = '';
+        supplierSearchQuery = this.value.trim();
+        supplierSearchPage = 0;
+        supplierSearchHasMore = false;
+        clearTimeout(supplierSearchTimer);
+
+        if (!supplierSearchQuery) {
+            hideSupplierSuggestions();
+            return;
+        }
+
+        supplierSearchTimer = setTimeout(() => loadSupplierSuggestions(false), 250);
+    });
+
+    supplierSearchInput.addEventListener('focus', function () {
+        if (this.value.trim() && !supplierIdInput.value) {
+            supplierSearchQuery = this.value.trim();
+            loadSupplierSuggestions(false);
+        }
+    });
+
+    document.addEventListener('click', function (event) {
+        if (!supplierSuggestionsBox.contains(event.target)
+                && event.target !== supplierSearchInput) {
+            hideSupplierSuggestions();
+        }
+    });
+
     function updateItemNumbers() {
         document.querySelectorAll('#prescriptionItems .item-row')
             .forEach((row, index) => {
@@ -513,7 +634,7 @@
 
         if (!supplierId) {
             showProductError('Моля, изберете доставчик.');
-            document.getElementById('supplierId').focus();
+            document.getElementById('supplierSearch').focus();
             return false;
         }
 
@@ -824,48 +945,87 @@
         }
     }
 
-    function updateModelsForCurrentRow(brandInput) {
-        const currentRow = brandInput.closest('.item-row');
-        const modelInput = currentRow.querySelector('.model-input');
+    function populateSuggestions(datalistId, values) {
+        const datalist = document.getElementById(datalistId);
+        datalist.innerHTML = '';
 
-        if (modelInput) {
-            filterModelsForCurrentRow(modelInput);
-        }
+        values.forEach(value => {
+            const option = document.createElement('option');
+            option.value = value;
+            datalist.appendChild(option);
+        });
     }
 
-    function filterModelsForCurrentRow(modelInput) {
-        const currentRow = modelInput.closest('.item-row');
-        const brandInput = currentRow.querySelector('.brand-input');
+    function loadBrandSuggestions(input) {
+        const row = input.closest('.item-row');
+        const category = row.querySelector('.category-trigger')?.value || '';
+        const query = input.value.trim();
 
-        const selectedBrand = brandInput
-            ? brandInput.value.trim().toLowerCase()
-            : '';
+        clearTimeout(input._suggestionTimer);
+        input._suggestionRequestToken = (input._suggestionRequestToken || 0) + 1;
+        const requestToken = input._suggestionRequestToken;
 
-        const modelDatalist = document.getElementById('modelSuggestions');
-
-        modelDatalist.innerHTML = '';
-
-        if (!selectedBrand) {
+        if (!category || !query) {
+            document.getElementById('brandSuggestions').innerHTML = '';
             return;
         }
 
-        const uniqueModels = new Set();
+        input._suggestionTimer = setTimeout(async () => {
+            try {
+                const params = new URLSearchParams({ query, category });
+                const response = await fetch('/products/brand-suggestions?' + params.toString());
+                if (!response.ok) return;
 
-        brandModelPairs.forEach(pair => {
-            const brand = pair[0];
-            const model = pair[1];
-
-            if (brand && brand.toLowerCase() === selectedBrand) {
-                if (model && !uniqueModels.has(model.toLowerCase())) {
-                    uniqueModels.add(model.toLowerCase());
-
-                    const option = document.createElement('option');
-                    option.value = model;
-
-                    modelDatalist.appendChild(option);
+                const values = await response.json();
+                if (requestToken !== input._suggestionRequestToken
+                        || document.activeElement !== input
+                        || input.value.trim() !== query
+                        || row.querySelector('.category-trigger')?.value !== category) {
+                    return;
                 }
+
+                populateSuggestions('brandSuggestions', values);
+            } catch (error) {
+                console.error('Грешка при търсене на брандове:', error);
             }
-        });
+        }, 250);
+    }
+
+    function loadModelSuggestions(input) {
+        const row = input.closest('.item-row');
+        const category = row.querySelector('.category-trigger')?.value || '';
+        const brand = row.querySelector('.brand-input')?.value.trim() || '';
+        const query = input.value.trim();
+
+        clearTimeout(input._suggestionTimer);
+        input._suggestionRequestToken = (input._suggestionRequestToken || 0) + 1;
+        const requestToken = input._suggestionRequestToken;
+
+        if (!category || !brand || !query) {
+            document.getElementById('modelSuggestions').innerHTML = '';
+            return;
+        }
+
+        input._suggestionTimer = setTimeout(async () => {
+            try {
+                const params = new URLSearchParams({ query, category, brand });
+                const response = await fetch('/products/order-model-suggestions?' + params.toString());
+                if (!response.ok) return;
+
+                const values = await response.json();
+                if (requestToken !== input._suggestionRequestToken
+                        || document.activeElement !== input
+                        || input.value.trim() !== query
+                        || row.querySelector('.category-trigger')?.value !== category
+                        || row.querySelector('.brand-input')?.value.trim() !== brand) {
+                    return;
+                }
+
+                populateSuggestions('modelSuggestions', values);
+            } catch (error) {
+                console.error('Грешка при търсене на модели:', error);
+            }
+        }, 250);
     }
 
     async function autoFillByBarcode(input) {

@@ -18,27 +18,25 @@
             <div class="content-header">
                 <h1 class="page-title-blue">Доставчици</h1>
 
-                <form class="order-search-form" onsubmit="return false;">
+                <form class="order-search-form" th:action="@{/suppliers}" method="get">
                     <input type="text"
                            id="supplierSearch"
+                           name="search"
                            class="order-search-input"
                            placeholder="име на фирма, ЕИК или телефон"
-                           autocomplete="off">
+                           autocomplete="off"
+                           th:value="${search}">
+                    <input type="hidden" name="pageSize" th:value="${pageSize}">
 
-                    <button type="button"
-                            class="btn-new-order"
-                            onclick="filterSuppliers()">
-                        Търси
-                    </button>
-                </form>
-
-                <form class="order-search-form" onsubmit="return false;">
-                    <select id="balanceFilter" class="status-select customer-filter-select">
-                        <option value="all">Всички доставчици</option>
-                        <option value="owed">Само с дължими суми</option>
-                        <option value="zero">Без задължения</option>
-                        <option value="refund">Очакваме връщане</option>
+                    <select id="balanceFilter" name="filter" class="status-select customer-filter-select"
+                            onchange="this.form.submit()">
+                        <option value="all" th:selected="${supplierFilter == 'all'}">Всички доставчици</option>
+                        <option value="owed" th:selected="${supplierFilter == 'owed'}">Само с дължими суми</option>
+                        <option value="zero" th:selected="${supplierFilter == 'zero'}">Без задължения</option>
+                        <option value="refund" th:selected="${supplierFilter == 'refund'}">Очакваме връщане</option>
                     </select>
+
+                    <button type="submit" class="btn-new-order">Търси</button>
                 </form>
 
                 <a th:href="@{/suppliers/new}" class="btn-new-order">
@@ -65,12 +63,7 @@
 
                     <tbody>
                     <tr class="customer-row order-row"
-                        th:each="summary : ${suppliers}"
-                        th:attr="
-                            data-name=${summary.supplier.companyName},
-                            data-eik=${summary.supplier.eik},
-                            data-phone=${summary.supplier.phone},
-                            data-balance=${summary.outstanding}">
+                        th:each="summary : ${suppliers}">
 
                         <td th:text="${summary.supplier.companyName}"></td>
                         <td th:text="${summary.supplier.eik}"></td>
@@ -100,17 +93,54 @@
                     </tr>
 
                     <tr th:if="${#lists.isEmpty(suppliers)}">
-                        <td colspan="10">Няма добавени доставчици.</td>
-                    </tr>
-
-                    <tr id="noSupplierResults" hidden>
-                        <td colspan="10" class="empty-table-message">
-                            Няма доставчици, отговарящи на търсенето.
-                        </td>
+                        <td colspan="10">Няма доставчици, отговарящи на търсенето.</td>
                     </tr>
                     </tbody>
                 </table>
             </div>
+            <div class="pagination-container" th:if="${totalPages > 1}">
+
+                <a th:if="${currentPage > 0}"
+                   th:href="@{/suppliers(page=${currentPage - 1}, pageSize=${pageSize}, search=${search}, filter=${supplierFilter})}"
+                   class="btn-new-order">
+                    ← Предишна
+                </a>
+
+                <form th:action="@{/suppliers}" method="get">
+                    <input type="hidden" name="pageSize" th:value="${pageSize}">
+                    <input type="hidden" name="search" th:value="${search}">
+                    <input type="hidden" name="filter" th:value="${supplierFilter}">
+                    <span class="pagination-info">
+                        Страница
+                        <select name="page" class="status-select" onchange="this.form.submit()"
+                                aria-label="Избор на страница">
+                            <option th:each="pageNumber : ${#numbers.sequence(0, totalPages - 1)}"
+                                    th:value="${pageNumber}"
+                                    th:text="${pageNumber + 1}"
+                                    th:selected="${pageNumber == currentPage}">
+                            </option>
+                        </select>
+                        от <span th:text="${totalPages}"></span>
+                    </span>
+                </form>
+
+                <form th:action="@{/suppliers}" method="get">
+                    <input type="hidden" name="search" th:value="${search}">
+                    <input type="hidden" name="filter" th:value="${supplierFilter}">
+                    <select name="pageSize" class="status-select" onchange="this.form.submit()"
+                            aria-label="Брой доставчици на страница">
+                        <option value="100" th:selected="${pageSize == 100}">100 на страница</option>
+                        <option value="200" th:selected="${pageSize == 200}">200 на страница</option>
+                    </select>
+                </form>
+
+                <a th:if="${currentPage < totalPages - 1}"
+                   th:href="@{/suppliers(page=${currentPage + 1}, pageSize=${pageSize}, search=${search}, filter=${supplierFilter})}"
+                   class="btn-new-order">
+                    Следваща →
+                </a>
+            </div>
+
         </section>
     </div>
 </div>
@@ -118,129 +148,60 @@
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const searchInput = document.getElementById('supplierSearch');
-        const balanceFilter = document.getElementById('balanceFilter');
+        let searchTimeout;
+
+        searchInput.addEventListener('input', function () {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(function () {
+                searchInput.form.requestSubmit();
+            }, 350);
+        });
+
         const supplierRows = Array.from(document.querySelectorAll('.customer-row'));
-
         let selectedIndex = -1;
-
-        searchInput.addEventListener('input', filterSuppliers);
-        balanceFilter.addEventListener('change', filterSuppliers);
 
         supplierRows.forEach(function (row) {
             row.addEventListener('click', function (event) {
                 if (event.target.closest('a, select, button, input')) {
                     return;
                 }
-                selectRow(row);
+
+                supplierRows.forEach(function (item) {
+                    item.classList.remove('order-row-selected');
+                });
+
+                selectedIndex = supplierRows.indexOf(row);
+                row.classList.add('order-row-selected');
             });
         });
 
-        function getVisibleRows() {
-            return supplierRows.filter(function (row) {
-                return !row.hidden;
-            });
-        }
-
-        function selectRow(row) {
-            const visibleRows = getVisibleRows();
-
-            supplierRows.forEach(function (item) {
-                item.classList.remove('order-row-selected');
-            });
-
-            selectedIndex = visibleRows.indexOf(row);
-
-            if (selectedIndex >= 0) {
-                row.classList.add('order-row-selected');
-                row.scrollIntoView({block: 'nearest'});
-            }
-        }
-
         document.addEventListener('keydown', function (event) {
             const target = event.target;
-
-            if (target.matches('input, textarea, select') || target.isContentEditable) {
-                return;
-            }
-
-            const visibleRows = getVisibleRows();
-
-            if (visibleRows.length === 0) {
+            if (target.matches('input, textarea, select') || target.isContentEditable || supplierRows.length === 0) {
                 return;
             }
 
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
+                selectedIndex = event.key === 'ArrowDown'
+                    ? (selectedIndex < 0 ? 0 : Math.min(selectedIndex + 1, supplierRows.length - 1))
+                    : (selectedIndex < 0 ? supplierRows.length - 1 : Math.max(selectedIndex - 1, 0));
 
-                if (event.key === 'ArrowDown') {
-                    selectedIndex = selectedIndex < 0
-                        ? 0
-                        : Math.min(selectedIndex + 1, visibleRows.length - 1);
-                } else {
-                    selectedIndex = selectedIndex < 0
-                        ? visibleRows.length - 1
-                        : Math.max(selectedIndex - 1, 0);
-                }
-
-                selectRow(visibleRows[selectedIndex]);
+                supplierRows.forEach(function (row) {
+                    row.classList.remove('order-row-selected');
+                });
+                supplierRows[selectedIndex].classList.add('order-row-selected');
+                supplierRows[selectedIndex].scrollIntoView({block: 'nearest'});
             }
 
             if (event.key === 'Enter' && selectedIndex >= 0) {
-                const selectedRow = visibleRows[selectedIndex];
-                const actionLink = selectedRow.querySelector('.btn-table-action');
-
+                const actionLink = supplierRows[selectedIndex].querySelector('.btn-table-action');
                 if (actionLink) {
                     event.preventDefault();
                     window.location.href = actionLink.href;
                 }
             }
         });
-
-        function filterSuppliers() {
-            const search = searchInput.value.trim().toLocaleLowerCase('bg');
-            const filter = balanceFilter.value;
-
-            let visibleCount = 0;
-
-            supplierRows.forEach(function (row) {
-                const name = (row.dataset.name || '').toLocaleLowerCase('bg');
-                const eik = (row.dataset.eik || '').toLocaleLowerCase('bg');
-                const phone = (row.dataset.phone || '').toLocaleLowerCase('bg');
-                const balance = Number(row.dataset.balance || 0);
-
-                const matchesSearch = name.includes(search)
-                    || eik.includes(search)
-                    || phone.includes(search);
-
-                let matchesBalance = true;
-
-                if (filter === 'owed') {
-                    matchesBalance = balance > 0;
-                } else if (filter === 'zero') {
-                    matchesBalance = balance === 0;
-                } else if (filter === 'refund') {
-                    matchesBalance = balance < 0;
-                }
-
-                row.hidden = !(matchesSearch && matchesBalance);
-
-                if (!row.hidden) {
-                    visibleCount++;
-                }
-            });
-
-            supplierRows.forEach(function (row) {
-                row.classList.remove('order-row-selected');
-            });
-
-            selectedIndex = -1;
-
-            document.getElementById('noSupplierResults').hidden =
-                supplierRows.length === 0 || visibleCount > 0;
-        }
-
-        window.filterSuppliers = filterSuppliers;
-        filterSuppliers();
     });
 </script>
 

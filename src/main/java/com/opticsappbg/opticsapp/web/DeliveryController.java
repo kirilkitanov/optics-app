@@ -47,6 +47,28 @@ public class DeliveryController {
     private final ExcelDeliveryImportService excelDeliveryImportService;
     private final ExcelDeliveryExportService excelDeliveryExportService;
 
+    @GetMapping("/suppliers/search")
+    @ResponseBody
+    public Map<String, Object> searchSupplierSuggestions(
+            @RequestParam String query,
+            @RequestParam(defaultValue = "0") int page) {
+
+        Page<com.opticsappbg.opticsapp.supplier.model.Supplier> suppliers =
+                supplierService.searchSupplierSuggestions(query, page);
+
+        List<Map<String, Object>> results = suppliers.getContent().stream()
+                .map(supplier -> Map.<String, Object>of(
+                        "id", supplier.getId(),
+                        "companyName", supplier.getCompanyName()
+                ))
+                .toList();
+
+        return Map.of(
+                "results", results,
+                "hasMore", suppliers.hasNext()
+        );
+    }
+
     @GetMapping
     public String showDeliveriesList(
             @RequestParam(required = false)
@@ -59,9 +81,13 @@ public class DeliveryController {
 
             @RequestParam(defaultValue = "0") int page,
 
+            @RequestParam(defaultValue = "50") int pageSize,
+
             Model model) {
 
-        int pageSize = 15;
+        if (pageSize != 50 && pageSize != 100) {
+            pageSize = 50;
+        }
 
         if (page < 0) {
             page = 0;
@@ -104,6 +130,7 @@ public class DeliveryController {
         model.addAttribute("deliveriesPage", deliveriesPage);
         model.addAttribute("currentPage", page);
         model.addAttribute("totalPages", deliveriesPage.getTotalPages());
+        model.addAttribute("pageSize", pageSize);
         model.addAttribute("startDate", startDate);
         model.addAttribute("endDate", endDate);
         model.addAttribute("search", search);
@@ -144,9 +171,6 @@ public class DeliveryController {
         request.setItems(List.of(new CreateDeliveryItemRequest()));
 
         model.addAttribute("createDeliveryRequest", request);
-        model.addAttribute("suppliers", supplierService.getAllSuppliers());
-        model.addAttribute("brands", productService.getUniqueBrandNames());
-        model.addAttribute("brandModelPairs", productService.getBrandModelPairs());
 
         return "deliveries/new-delivery";
     }
@@ -184,12 +208,16 @@ public class DeliveryController {
     @GetMapping("/{id}/edit")
     public String editDelivery(@PathVariable Long id, Model model) {
 
-        model.addAttribute("createDeliveryRequest", deliveryService.getDeliveryForEdit(id));
+        CreateDeliveryRequest request = deliveryService.getDeliveryForEdit(id);
+        model.addAttribute("createDeliveryRequest", request);
         model.addAttribute("deliveryId", id);
 
-        model.addAttribute("suppliers", supplierService.getAllSuppliers());
-        model.addAttribute("brands", productService.getUniqueBrandNames());
-        model.addAttribute("brandModelPairs", productService.getBrandModelPairs());
+        if (request.getSupplierId() != null) {
+            model.addAttribute(
+                    "selectedSupplier",
+                    supplierService.getSupplierById(request.getSupplierId())
+            );
+        }
 
         return "deliveries/new-delivery";
     }
@@ -280,9 +308,12 @@ public class DeliveryController {
             @ModelAttribute("createDeliveryRequest") CreateDeliveryRequest request,
             Model model) {
 
-        model.addAttribute("suppliers", supplierService.getAllSuppliers());
-        model.addAttribute("brands", productService.getUniqueBrandNames());
-        model.addAttribute("brandModelPairs", productService.getBrandModelPairs());
+        if (request.getSupplierId() != null) {
+            model.addAttribute(
+                    "selectedSupplier",
+                    supplierService.getSupplierById(request.getSupplierId())
+            );
+        }
 
         return "deliveries/new-delivery";
     }

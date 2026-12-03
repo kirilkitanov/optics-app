@@ -9,9 +9,11 @@ import com.opticsappbg.opticsapp.supplier.service.SupplierService;
 import com.opticsappbg.opticsapp.user.model.User;
 import com.opticsappbg.opticsapp.user.service.UserService;
 import com.opticsappbg.opticsapp.web.dto.SupplierFormRequest;
+import com.opticsappbg.opticsapp.web.dto.SupplierSummaryDto;
 import com.opticsappbg.opticsapp.customer.model.PaymentMethod;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
+import org.springframework.data.domain.Page;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -33,10 +35,28 @@ public class SupplierController {
     private final UserService userService;
 
     @GetMapping
-    public String showSuppliers(Model model) {
-        model.addAttribute(
-                "suppliers",
-                supplierService.getAllSupplierSummaries());
+    public String showSuppliers(
+            @RequestParam(defaultValue = "") String search,
+            @RequestParam(defaultValue = "all") String filter,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int pageSize,
+            Model model) {
+
+        Page<SupplierSummaryDto> summaries = supplierService.getSupplierSummaries(
+                search,
+                filter,
+                page,
+                pageSize
+        );
+
+        model.addAttribute("suppliers", summaries.getContent());
+        model.addAttribute("search", search);
+        model.addAttribute("supplierFilter", filter);
+        model.addAttribute("currentPage", summaries.getNumber());
+        model.addAttribute("pageSize", summaries.getSize());
+        model.addAttribute("totalPages", summaries.getTotalPages());
+        model.addAttribute("totalSuppliers", summaries.getTotalElements());
+
         return "suppliers/suppliers";
     }
 
@@ -55,22 +75,28 @@ public class SupplierController {
 
         Map<Long, BigDecimal> paidAmounts = new HashMap<>();
         Map<Long, BigDecimal> remainingAmounts = new HashMap<>();
-        Map<Long, List<SupplierPayment>> paymentsByDelivery = new HashMap<>();
+
+        List<Long> deliveryIds = deliveries.stream()
+                .map(Delivery::getId)
+                .toList();
+
+        Map<Long, List<SupplierPayment>> paymentsByDelivery =
+                supplierPaymentService.getPaymentsForDeliveries(deliveryIds);
 
         for (Delivery delivery : deliveries) {
-            BigDecimal paid =
-                    supplierPaymentService.getTotalPaid(delivery.getId());
+            List<SupplierPayment> payments = paymentsByDelivery.getOrDefault(
+                    delivery.getId(),
+                    List.of()
+            );
 
-            BigDecimal remaining =
-                    delivery.getTotalAmount().subtract(paid);
+            BigDecimal paid = payments.stream()
+                    .map(SupplierPayment::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            BigDecimal remaining = delivery.getTotalAmount().subtract(paid);
 
             paidAmounts.put(delivery.getId(), paid);
             remainingAmounts.put(delivery.getId(), remaining);
-
-            paymentsByDelivery.put(
-                    delivery.getId(),
-                    supplierPaymentService.getPaymentsForDelivery(delivery.getId())
-            );
         }
 
         model.addAttribute("supplier", supplier);
@@ -196,7 +222,6 @@ public class SupplierController {
 
         return "redirect:/suppliers/" + supplierId;
     }
-
 
     @PostMapping("/{supplierId}/deliveries/{deliveryId}/payments/{paymentId}/edit")
     public String editPayment(

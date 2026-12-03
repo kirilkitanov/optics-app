@@ -33,6 +33,7 @@
 
                         <input type="hidden" name="startDate" th:value="${startDate}">
                         <input type="hidden" name="endDate" th:value="${endDate}">
+                        <input type="hidden" name="pageSize" th:value="${pageSize}">
 
                         <button type="submit" class="btn-new-order">Търси</button>
                     </form>
@@ -41,6 +42,7 @@
                 <form th:action="@{/deliveries}" method="get" class="date-filter-form">
 
                     <input type="hidden" name="search" th:value="${search}">
+                    <input type="hidden" name="pageSize" th:value="${pageSize}">
 
                     <input type="date" name="startDate"
                            th:value="${startDate}" title="Начална дата">
@@ -129,18 +131,43 @@
             <div class="pagination-container" th:if="${totalPages > 1}">
 
                 <a th:if="${currentPage > 0}"
-                   th:href="@{/deliveries(page=${currentPage - 1}, startDate=${startDate}, endDate=${endDate}, search=${search})}"
+                   th:href="@{/deliveries(page=${currentPage - 1}, pageSize=${pageSize}, startDate=${startDate}, endDate=${endDate}, search=${search})}"
                    class="btn-new-order">
                     ← Предишна
                 </a>
 
-                <span class="pagination-info">
-                    Страница <span th:text="${currentPage + 1}"></span>
-                    от <span th:text="${totalPages}"></span>
-                </span>
+                <form th:action="@{/deliveries}" method="get">
+                    <input type="hidden" name="pageSize" th:value="${pageSize}">
+                    <input type="hidden" name="startDate" th:value="${startDate}">
+                    <input type="hidden" name="endDate" th:value="${endDate}">
+                    <input type="hidden" name="search" th:value="${search}">
+                    <span class="pagination-info">
+                        Страница
+                        <select name="page" class="status-select" onchange="this.form.submit()"
+                                aria-label="Избор на страница">
+                            <option th:each="pageNumber : ${#numbers.sequence(0, totalPages - 1)}"
+                                    th:value="${pageNumber}"
+                                    th:text="${pageNumber + 1}"
+                                    th:selected="${pageNumber == currentPage}">
+                            </option>
+                        </select>
+                        от <span th:text="${totalPages}"></span>
+                    </span>
+                </form>
+
+                <form th:action="@{/deliveries}" method="get">
+                    <input type="hidden" name="startDate" th:value="${startDate}">
+                    <input type="hidden" name="endDate" th:value="${endDate}">
+                    <input type="hidden" name="search" th:value="${search}">
+                    <select name="pageSize" class="status-select" onchange="this.form.submit()"
+                            aria-label="Брой доставки на страница">
+                        <option value="50" th:selected="${pageSize == 50}">50 на страница</option>
+                        <option value="100" th:selected="${pageSize == 100}">100 на страница</option>
+                    </select>
+                </form>
 
                 <a th:if="${currentPage < totalPages - 1}"
-                   th:href="@{/deliveries(page=${currentPage + 1}, startDate=${startDate}, endDate=${endDate}, search=${search})}"
+                   th:href="@{/deliveries(page=${currentPage + 1}, pageSize=${pageSize}, startDate=${startDate}, endDate=${endDate}, search=${search})}"
                    class="btn-new-order">
                     Следваща →
                 </a>
@@ -153,6 +180,17 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+
+        const deliverySearch = document.getElementById('deliverySearch');
+        if (deliverySearch) {
+            let searchTimeout;
+            deliverySearch.addEventListener('input', function () {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function () {
+                    deliverySearch.form.requestSubmit();
+                }, 350);
+            });
+        }
 
         const deliveryRows = Array.from(document.querySelectorAll('.order-row'));
 

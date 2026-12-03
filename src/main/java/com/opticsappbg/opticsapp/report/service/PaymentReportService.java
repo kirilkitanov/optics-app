@@ -20,7 +20,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
+import java.util.EnumSet;
 import java.util.Set;
 
 @Service
@@ -56,22 +56,20 @@ public class PaymentReportService {
         LocalDateTime to = filter.getToDate() == null
                 ? null : filter.getToDate().plusDays(1).atStartOfDay();
         Set<PaymentMethod> methods = filter.getPaymentMethods() == null
-                ? Set.of() : filter.getPaymentMethods();
+                || filter.getPaymentMethods().isEmpty()
+                ? EnumSet.allOf(PaymentMethod.class)
+                : filter.getPaymentMethods();
 
-        for (CustomerPayment payment : customerPaymentRepository.findAll()) {
-            if (!matches(payment.getPaymentDate(), from, to)
-                    || !matchesMethod(payment.getPaymentMethod(), methods)
-                    || (filter.getUserId() != null && (payment.getCreatedBy() == null
-                    || !filter.getUserId().equals(payment.getCreatedBy().getId())))) {
-                continue;
-            }
+        List<CustomerPayment> payments = customerPaymentRepository.findForPaymentReport(
+                from,
+                to,
+                filter.getUserId(),
+                filter.getCustomerId(),
+                methods
+        );
 
+        for (CustomerPayment payment : payments) {
             Order order = payment.getOrder();
-            if (order == null || order.getCustomer() == null
-                    || (filter.getCustomerId() != null
-                    && !filter.getCustomerId().equals(order.getCustomer().getId()))) {
-                continue;
-            }
 
             ReportRow row = new ReportRow();
             row.setDate(payment.getPaymentDate());
@@ -106,18 +104,19 @@ public class PaymentReportService {
         LocalDateTime to = filter.getToDate() == null
                 ? null : filter.getToDate().plusDays(1).atStartOfDay();
         Set<PaymentMethod> methods = filter.getPaymentMethods() == null
-                ? Set.of() : filter.getPaymentMethods();
+                || filter.getPaymentMethods().isEmpty()
+                ? EnumSet.allOf(PaymentMethod.class)
+                : filter.getPaymentMethods();
 
-        for (SupplierPayment payment : supplierPaymentRepository.findAll()) {
-            if (!matches(payment.getPaymentDate(), from, to)
-                    || !matchesMethod(payment.getPaymentMethod(), methods)
-                    || (filter.getUserId() != null && (payment.getCreatedBy() == null
-                    || !filter.getUserId().equals(payment.getCreatedBy().getId())))
-                    || (filter.getSupplierId() != null && (payment.getSupplier() == null
-                    || !filter.getSupplierId().equals(payment.getSupplier().getId())))) {
-                continue;
-            }
+        List<SupplierPayment> payments = supplierPaymentRepository.findForPaymentReport(
+                from,
+                to,
+                filter.getUserId(),
+                filter.getSupplierId(),
+                methods
+        );
 
+        for (SupplierPayment payment : payments) {
             Delivery delivery = payment.getDelivery();
             ReportRow row = new ReportRow();
             row.setDate(payment.getPaymentDate());
