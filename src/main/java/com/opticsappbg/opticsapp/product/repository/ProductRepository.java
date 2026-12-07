@@ -67,6 +67,34 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("prism") BigDecimal prism
     );
 
+    @Query("""
+            SELECT p
+            FROM Product p
+            WHERE (:barcode IS NOT NULL AND p.barcode = :barcode)
+               OR (
+                    p.category = :category
+                    AND p.brand = :brand
+                    AND p.model = :model
+                    AND (p.sizeOrDiameter = :sizeOrDiameter
+                         OR (p.sizeOrDiameter IS NULL AND :sizeOrDiameter IS NULL))
+                    AND p.sph = :sph
+                    AND p.cyl = :cyl
+                    AND p.addPower = :addPower
+                    AND p.prism = :prism
+               )
+            """)
+    List<Product> findDeliveryCandidates(
+            @Param("barcode") String barcode,
+            @Param("category") ProductCategory category,
+            @Param("brand") String brand,
+            @Param("model") String model,
+            @Param("sizeOrDiameter") String sizeOrDiameter,
+            @Param("sph") BigDecimal sph,
+            @Param("cyl") BigDecimal cyl,
+            @Param("addPower") BigDecimal addPower,
+            @Param("prism") BigDecimal prism
+    );
+
     @Query("SELECT DISTINCT p.brand FROM Product p WHERE p.brand IS NOT NULL AND TRIM(p.brand) != ''")
     List<String> findDistinctBrands();
 
@@ -151,11 +179,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
               AND (:search = '' OR lower(
                     coalesce(p.category, '') || ' ' ||
                     CASE p.category
-                      WHEN 'FRAME' THEN 'Рамка'
+                      WHEN 'FRAME' THEN 'Рамки'
                       WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
                       WHEN 'LENS' THEN 'Стъкла'
-                      WHEN 'CONTACT_LENS' THEN 'Контактна леща'
-                      WHEN 'ACCESSORY' THEN 'Аксесоар'
+                      WHEN 'CONTACT_LENS' THEN 'Контактни лещи'
+                      WHEN 'ACCESSORY' THEN 'Аксесоари'
                       ELSE ''
                     END || ' ' || coalesce(p.brand, '') || ' ' || coalesce(p.model, '') || ' ' ||
                     coalesce(p.barcode, '') || ' ' || coalesce(p.size_or_diameter, '') || ' ' ||
@@ -195,11 +223,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
               AND (:search = '' OR lower(
                     coalesce(p.category, '') || ' ' ||
                     CASE p.category
-                      WHEN 'FRAME' THEN 'Рамка'
+                      WHEN 'FRAME' THEN 'Рамки'
                       WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
                       WHEN 'LENS' THEN 'Стъкла'
-                      WHEN 'CONTACT_LENS' THEN 'Контактна леща'
-                      WHEN 'ACCESSORY' THEN 'Аксесоар'
+                      WHEN 'CONTACT_LENS' THEN 'Контактни лещи'
+                      WHEN 'ACCESSORY' THEN 'Аксесоари'
                       ELSE ''
                     END || ' ' || coalesce(p.brand, '') || ' ' || coalesce(p.model, '') || ' ' ||
                     coalesce(p.barcode, '') || ' ' || coalesce(p.size_or_diameter, '') || ' ' ||
@@ -238,11 +266,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
               AND (:search = '' OR lower(
                     coalesce(p.category, '') || ' ' ||
                     CASE p.category
-                      WHEN 'FRAME' THEN 'Рамка'
+                      WHEN 'FRAME' THEN 'Рамки'
                       WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
                       WHEN 'LENS' THEN 'Стъкла'
-                      WHEN 'CONTACT_LENS' THEN 'Контактна леща'
-                      WHEN 'ACCESSORY' THEN 'Аксесоар'
+                      WHEN 'CONTACT_LENS' THEN 'Контактни лещи'
+                      WHEN 'ACCESSORY' THEN 'Аксесоари'
                       ELSE ''
                     END || ' ' || coalesce(p.brand, '') || ' ' || coalesce(p.model, '') || ' ' ||
                     coalesce(p.barcode, '') || ' ' || coalesce(p.size_or_diameter, '') || ' ' ||

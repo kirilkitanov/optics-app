@@ -6,11 +6,11 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum ProductCategory {
-    FRAME("Рамка"),
+    FRAME("Рамки"),
     SUNGLASSES("Слънчеви очила"),
     LENS("Стъкла"),
-    CONTACT_LENS("Контактна леща"),
-    ACCESSORY("Аксесоар");
+    CONTACT_LENS("Контактни лещи"),
+    ACCESSORY("Аксесоари");
 
     private final String displayName;
 }

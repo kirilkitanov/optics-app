@@ -1,12 +1,10 @@
 package com.opticsappbg.opticsapp.web;
 
-import com.opticsappbg.opticsapp.product.service.ProductService;
 import com.opticsappbg.opticsapp.stocktake.service.ExcelStocktakeExportService;
 import com.opticsappbg.opticsapp.stocktake.service.StocktakeService;
 import com.opticsappbg.opticsapp.user.model.User;
 import com.opticsappbg.opticsapp.user.model.UserRole;
 import com.opticsappbg.opticsapp.user.service.UserService;
-import com.opticsappbg.opticsapp.web.dto.ProductListItemDto;
 import com.opticsappbg.opticsapp.web.dto.StocktakeImportPreviewDto;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +26,6 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class StocktakePageController {
 
-    private final ProductService productService;
     private final UserService userService;
     private final StocktakeService stocktakeService;
     private final ExcelStocktakeExportService excelStocktakeExportService;
@@ -38,22 +35,7 @@ public class StocktakePageController {
             Model model,
             Authentication authentication) {
 
-        User currentUser = userService.getCurrentUser(authentication);
-
-        boolean canViewPurchasePrice =
-                currentUser.getRole() == UserRole.ADMIN
-                        || currentUser.getRole() == UserRole.OWNER;
-
-        model.addAttribute(
-                "products",
-                productService.getAllProducts().stream()
-                        .map(product -> ProductListItemDto.from(
-                                product,
-                                canViewPurchasePrice
-                        ))
-                        .toList()
-        );
-
+        model.addAttribute("productCategories", com.opticsappbg.opticsapp.product.model.ProductCategory.values());
         model.addAttribute("activeSection", "stocktakes");
 
         return "stocktakes/stocktake-new";

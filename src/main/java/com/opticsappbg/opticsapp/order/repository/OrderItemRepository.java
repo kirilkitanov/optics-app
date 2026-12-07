@@ -9,5 +9,7 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
 
     List<OrderItem> findByProductIdAndPurchasePriceAtSaleIsNull(Long productId);
 
+    List<OrderItem> findByProductIdInAndPurchasePriceAtSaleIsNull(java.util.Collection<Long> productIds);
+
     boolean existsByProduct_Id(Long productId);
 }

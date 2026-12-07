@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.jpa.domain.Specification;
 import jakarta.persistence.criteria.Predicate;
@@ -59,6 +60,13 @@ public class ActivityLogService {
                 .build();
 
         activityLogRepository.save(activityLog);
+    }
+
+    // Поддържаме последните 500 записа, но почистването не участва в записването
+    // на всяко действие и не забавя масови операции като импорт на доставка.
+    @Scheduled(initialDelay = 86_400_000, fixedDelay = 86_400_000)
+    @Transactional
+    public void cleanupOldLogs() {
         activityLogRepository.deleteOlderThanLatest500();
     }
 

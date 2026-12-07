@@ -1,76 +1,82 @@
 <!DOCTYPE html>
 <html lang="bg" xmlns:th="http://www.thymeleaf.org">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Нова складова ревизия</title>
     <link rel="stylesheet" th:href="@{/css/style.css}">
+    <style>
+        .product-toolbar {
+            grid-template-columns:
+                minmax(150px, 2fr)
+                repeat(2, minmax(95px, 1fr))
+                minmax(90px, 1fr)
+                repeat(3, minmax(58px, 0.6fr))
+                minmax(125px, 1.2fr)
+                auto;
+        }
+
+        #createStocktakeForm {
+            display: flex;
+            align-items: center;
+            margin: 0;
+        }
+
+        #createStocktakeButton {
+            white-space: nowrap;
+        }
+
+        @media (max-width: 1350px) {
+            .product-toolbar {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 650px) {
+            .product-toolbar {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            #createStocktakeForm {
+                grid-column: 1 / -1;
+            }
+        }
+    </style>
 </head>
-
 <body>
-
 <div class="app-wrapper">
-
     <div th:replace="~{header :: header-fragment}"></div>
-
     <div class="main-container">
-
         <div th:replace="~{sidebar :: sidebar-fragment}"></div>
-
         <section class="content">
-
             <div class="content-header">
                 <div class="orders-title-search">
                     <h1 class="page-title-blue">Нова складова ревизия</h1>
                 </div>
-
-                <a th:href="@{/stocktakes}" class="btn-new-order">
-                    Назад
-                </a>
+                <a th:href="@{/stocktakes}" class="btn-new-order">Назад</a>
             </div>
 
             <div class="product-toolbar">
-
-                <input type="text"
-                       id="productSearch"
-                       placeholder="Търси продукт..."
-                       autocomplete="off">
-
+                <input type="text" id="productSearch" placeholder="Търси продукт..." autocomplete="off">
                 <select id="categoryFilter">
                     <option value="">Всички категории</option>
+                    <option th:each="category : ${productCategories}"
+                            th:value="${category.name()}"
+                            th:text="${category.displayName}"></option>
                 </select>
-
                 <select id="brandFilter">
                     <option value="">Всички брандове</option>
                 </select>
-
-                <div style="position: relative;">
-                    <input type="text"
-                           id="modelFilter"
-                           placeholder="Модел"
-                           autocomplete="off"
-                           aria-label="Филтър по модел"
-                           aria-autocomplete="list"
+                <div style="position:relative;">
+                    <input type="text" id="modelFilter" placeholder="Модел" autocomplete="off"
+                           aria-label="Филтър по модел" aria-autocomplete="list"
                            aria-controls="modelSuggestions">
-                    <div id="modelSuggestions"
-                         role="listbox"
-                         style="display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 20; max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid #ccc; border-radius: 4px; box-shadow: 0 3px 8px rgba(0,0,0,.12);">
-                    </div>
+                    <div id="modelSuggestions" role="listbox"
+                         style="display:none; position:absolute; top:100%; left:0; right:0; z-index:20; max-height:240px; overflow-y:auto; background:#fff; border:1px solid #ccc; border-radius:4px; box-shadow:0 3px 8px rgba(0,0,0,.12);"></div>
                 </div>
-
-                <input type="text"
-                       id="sphFilter"
-                       placeholder="SPH">
-
-                <input type="text"
-                       id="cylFilter"
-                       placeholder="CYL">
-
-                <input type="text"
-                       id="addFilter"
-                       placeholder="ADD">
-
+                <input type="text" id="sphFilter" placeholder="SPH">
+                <input type="text" id="cylFilter" placeholder="CYL">
+                <input type="text" id="addFilter" placeholder="ADD">
                 <select id="stockFilter">
                     <option value="all">Всички наличности</option>
                     <option value="non-zero">Различни от 0</option>
@@ -78,163 +84,246 @@
                     <option value="zero-stock">С нулева наличност</option>
                     <option value="negative-stock">Отрицателна наличност</option>
                 </select>
-
+                <form th:action="@{/stocktakes}" method="post" id="createStocktakeForm">
+                    <input type="hidden" name="stockFilter" id="submitStockFilter">
+                    <input type="hidden" name="search" id="submitSearch">
+                    <input type="hidden" name="category" id="submitCategory">
+                    <input type="hidden" name="brand" id="submitBrand">
+                    <input type="hidden" name="model" id="submitModel">
+                    <input type="hidden" name="sph" id="submitSph">
+                    <input type="hidden" name="cyl" id="submitCyl">
+                    <input type="hidden" name="addPower" id="submitAddPower">
+                    <button type="submit" class="btn-new-order" id="createStocktakeButton" disabled>Създай ревизия</button>
+                </form>
             </div>
 
-            <div style="margin: 15px 0; font-weight: bold;">
-                Избрани са <span id="selectedProductCount">0</span> продукта
+            <div style="margin:15px 0; font-weight:bold;">
+                Намерени са <span id="selectedProductCount">0</span> продукта
             </div>
 
             <div class="table-container orders-table">
-
                 <table>
                     <thead>
                     <tr>
-                        <th>Категория</th>
-                        <th>Бранд</th>
-                        <th>Модел</th>
-                        <th>Баркод</th>
-                        <th>Размер / Диаметър</th>
-                        <th>SPH</th>
-                        <th>CYL</th>
-                        <th>ADD</th>
-                        <th>Наличност</th>
+                        <th>Категория</th><th>Бранд</th><th>Модел</th><th>Баркод</th>
+                        <th>Размер / Диаметър</th><th>SPH</th><th>CYL</th><th>ADD</th><th>PRISM</th><th>Наличност</th>
                     </tr>
                     </thead>
-
                     <tbody id="stocktakeProductsBody">
-
-                    <tr th:each="product : ${products}"
-                        class="stocktake-product-row"
-                        th:attr="data-product-id=${product.id}">
-
-                        <td th:text="${product.category.displayName}"></td>
-                        <td th:text="${product.brand}"></td>
-                        <td th:text="${product.model}"></td>
-                        <td th:text="${product.barcode}"></td>
-                        <td th:text="${product.sizeOrDiameter}"></td>
-                        <td th:text="${product.sph}"></td>
-                        <td th:text="${product.cyl}"></td>
-                        <td th:text="${product.addPower}"></td>
-                        <td th:text="${product.quantity}"></td>
-
+                    <tr id="loadingStocktakeResults"><td colspan="10" class="empty-table-message">Зареждане...</td></tr>
+                    <tr id="noStocktakeResults" style="display:none;">
+                        <td colspan="10" class="empty-table-message">Няма продукти, отговарящи на избраните филтри.</td>
                     </tr>
-
-                    <tr id="noStocktakeResults" style="display: none;">
-                        <td colspan="9" class="empty-table-message">
-                            Няма продукти, отговарящи на избраните филтри.
-                        </td>
-                    </tr>
-
                     </tbody>
                 </table>
-
             </div>
 
-            <form th:action="@{/stocktakes}"
-                  method="post"
-                  id="createStocktakeForm"
-                  style="margin-top: 20px;">
-
-                <div id="stocktakeProductIds"></div>
-
-                <button type="submit"
-                        class="btn-new-order"
-                        id="createStocktakeButton">
-                    Създай ревизия
-                </button>
-
-            </form>
-
+            <div id="stocktakeLoadMoreSentinel"
+                 style="padding:12px; text-align:center; color:#667085;">
+                Зареждане на още продукти...
+            </div>
         </section>
-
     </div>
 </div>
 
-<script th:src="@{/js/product-filters.js}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const elements = {
+        search: document.getElementById('productSearch'),
+        category: document.getElementById('categoryFilter'),
+        brand: document.getElementById('brandFilter'),
+        model: document.getElementById('modelFilter'),
+        sph: document.getElementById('sphFilter'),
+        cyl: document.getElementById('cylFilter'),
+        add: document.getElementById('addFilter'),
+        stock: document.getElementById('stockFilter')
+    };
 
-<script th:inline="javascript">
+    const tbody = document.getElementById('stocktakeProductsBody');
+    const count = document.getElementById('selectedProductCount');
+    const loadMoreSentinel = document.getElementById('stocktakeLoadMoreSentinel');
+    const loadingRow = document.getElementById('loadingStocktakeResults');
+    const noResultsRow = document.getElementById('noStocktakeResults');
+    const modelSuggestions = document.getElementById('modelSuggestions');
+    const form = document.getElementById('createStocktakeForm');
+    const createButton = document.getElementById('createStocktakeButton');
 
-    document.addEventListener('DOMContentLoaded', function () {
+    let nextPage = 0;
+    let totalPages = 0;
+    let totalProducts = 0;
+    let searchTimer = null;
+    let modelTimer = null;
+    let requestSequence = 0;
+    let isLoading = false;
+    let loadError = false;
 
-        const products = /*[[${products}]]*/ [];
+    function currentFilters() {
+        return {
+            stockFilter: elements.stock.value || 'all',
+            search: elements.search.value.trim(),
+            category: elements.category.value,
+            brand: elements.brand.value,
+            model: elements.model.value.trim(),
+            sph: elements.sph.value.trim(),
+            cyl: elements.cyl.value.trim(),
+            addPower: elements.add.value.trim()
+        };
+    }
 
-        const productSearch = document.getElementById('productSearch');
-        const categoryFilter = document.getElementById('categoryFilter');
-        const brandFilter = document.getElementById('brandFilter');
-        const modelFilter = document.getElementById('modelFilter');
-        const modelSuggestions = document.getElementById('modelSuggestions');
-        const sphFilter = document.getElementById('sphFilter');
-        const cylFilter = document.getElementById('cylFilter');
-        const addFilter = document.getElementById('addFilter');
-        const stockFilter = document.getElementById('stockFilter');
+    function appendCell(row, value) {
+        const cell = document.createElement('td');
+        cell.textContent = value === null || value === undefined ? '' : String(value);
+        row.appendChild(cell);
+    }
 
-        const productRows = Array.from(
-            document.querySelectorAll('.stocktake-product-row')
-        );
+    function formatDiopter(value, keepZero) {
+        if (value === null || value === undefined || value === '') return '';
 
-        const selectedProductCount =
-            document.getElementById('selectedProductCount');
+        const numericValue = Number(value);
+        if (!Number.isFinite(numericValue)) return String(value);
+        if (numericValue === 0 && !keepZero) return '';
 
-        const noResultsRow =
-            document.getElementById('noStocktakeResults');
+        return numericValue.toFixed(2);
+    }
 
-        let currentlyFilteredProducts = products;
-
-        const createStocktakeForm =
-            document.getElementById('createStocktakeForm');
-
-        const stocktakeProductIds =
-            document.getElementById('stocktakeProductIds');
-
-        createStocktakeForm.addEventListener('submit', function (event) {
-
-            stocktakeProductIds.innerHTML = '';
-
-            if (currentlyFilteredProducts.length === 0) {
-                event.preventDefault();
-                alert('Няма избрани продукти за ревизията.');
-                return;
-            }
-
-            currentlyFilteredProducts.forEach(function (product) {
-
-                const input = document.createElement('input');
-
-                input.type = 'hidden';
-                input.name = 'productIds';
-                input.value = product.id;
-
-                stocktakeProductIds.appendChild(input);
-            });
-        });
-
-        const availableModels = [...new Set(
-            products
-                .map(product => String(product.model ?? '').trim())
-                .filter(Boolean)
-        )].sort((a, b) => a.localeCompare(b, 'bg'));
-
-        function hideModelSuggestions() {
-            modelSuggestions.innerHTML = '';
-            modelSuggestions.style.display = 'none';
+    function renderProducts(products, append) {
+        if (!append) {
+            tbody.querySelectorAll('.stocktake-product-row').forEach(row => row.remove());
         }
 
-        function showModelSuggestions() {
-            const query = modelFilter.value.trim().toLocaleLowerCase('bg-BG');
+        products.forEach(product => {
+            const row = document.createElement('tr');
+            row.className = 'stocktake-product-row';
+            const isLens = product.category === 'LENS' || product.category === 'CONTACT_LENS';
 
-            if (!query) {
-                hideModelSuggestions();
-                return;
+            appendCell(row, product.categoryDisplayName);
+            appendCell(row, product.brand);
+            appendCell(row, product.model);
+            appendCell(row, product.barcode);
+            appendCell(row, product.sizeOrDiameter);
+            appendCell(row, formatDiopter(product.sph, isLens));
+            appendCell(row, formatDiopter(product.cyl, false));
+            appendCell(row, formatDiopter(product.addPower, false));
+            appendCell(row, formatDiopter(product.prism, false));
+            appendCell(row, product.quantity);
+            tbody.insertBefore(row, loadingRow);
+        });
+    }
+
+    async function loadProducts(resetPage) {
+        if (resetPage) {
+            requestSequence++;
+            nextPage = 0;
+            totalPages = 0;
+            totalProducts = 0;
+            loadError = false;
+            count.textContent = '0';
+            noResultsRow.style.display = 'none';
+            renderProducts([], false);
+            createButton.disabled = true;
+        } else if (isLoading || loadError || nextPage >= totalPages) {
+            return;
+        }
+
+        const sequence = requestSequence;
+        isLoading = true;
+        loadingRow.style.display = '';
+        loadMoreSentinel.textContent = 'Зареждане на още продукти...';
+
+        const params = new URLSearchParams(currentFilters());
+        params.set('page', String(nextPage));
+
+        try {
+            const response = await fetch('/stocktakes/products/search?' + params.toString(), {
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!response.ok) throw new Error('Грешка при зареждане на продуктите.');
+            const data = await response.json();
+            if (sequence !== requestSequence) return;
+
+            const returnedProducts = data.products || [];
+            renderProducts(returnedProducts, !resetPage);
+            totalProducts = Number(data.total || 0);
+            totalPages = Math.ceil(totalProducts / Number(data.pageSize || 100));
+            nextPage = Number(data.page || 0) + 1;
+            count.textContent = totalProducts;
+            noResultsRow.style.display = totalProducts === 0 ? '' : 'none';
+            createButton.disabled = totalProducts === 0;
+            loadError = false;
+
+            if (nextPage >= totalPages) {
+                loadMoreSentinel.textContent = totalProducts === 0
+                    ? ''
+                    : 'Показани са всички ' + totalProducts + ' продукта.';
+            } else {
+                loadMoreSentinel.textContent = 'Превърти надолу за още продукти';
             }
+        } catch (error) {
+            if (sequence !== requestSequence) return;
+            loadError = true;
+            if (resetPage) {
+                renderProducts([], false);
+                totalProducts = 0;
+                count.textContent = 'Грешка';
+                noResultsRow.style.display = '';
+                createButton.disabled = true;
+            }
+            loadMoreSentinel.textContent = error.message;
+        } finally {
+            if (sequence === requestSequence) {
+                isLoading = false;
+                loadingRow.style.display = 'none';
 
-            const matches = availableModels
-                .filter(model => model.toLocaleLowerCase('bg-BG').includes(query))
-                .slice(0, 15);
+            }
+        }
+    }
 
+    function scheduleSearch() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => loadProducts(true), 250);
+    }
+
+    async function loadBrands() {
+        const params = new URLSearchParams();
+        if (elements.category.value) params.set('category', elements.category.value);
+        try {
+            const response = await fetch('/products/stocktake-brand-options?' + params.toString());
+            if (!response.ok) return;
+            const brands = await response.json();
+            const previous = elements.brand.value;
+            elements.brand.innerHTML = '<option value="">Всички брандове</option>';
+            brands.forEach(brand => {
+                const option = document.createElement('option');
+                option.value = brand;
+                option.textContent = brand;
+                elements.brand.appendChild(option);
+            });
+            elements.brand.value = brands.includes(previous) ? previous : '';
+        } catch (error) {
+            console.error(error);
+        }
+    }
+
+    function hideModelSuggestions() {
+        modelSuggestions.innerHTML = '';
+        modelSuggestions.style.display = 'none';
+    }
+
+    async function showModelSuggestions() {
+        const query = elements.model.value.trim();
+        if (!query || !elements.category.value || !elements.brand.value) {
+            hideModelSuggestions();
+            return;
+        }
+        const params = new URLSearchParams({
+            query, category: elements.category.value, brand: elements.brand.value
+        });
+        try {
+            const response = await fetch('/products/stocktake-model-suggestions?' + params.toString());
+            if (!response.ok) return;
+            const models = await response.json();
             modelSuggestions.innerHTML = '';
-
-            matches.forEach(function (model) {
+            models.forEach(model => {
                 const option = document.createElement('button');
                 option.type = 'button';
                 option.textContent = model;
@@ -246,82 +335,91 @@
                 option.style.background = '#fff';
                 option.style.textAlign = 'left';
                 option.style.cursor = 'pointer';
-
-                option.addEventListener('mouseenter', function () {
-                    option.style.background = '#f2f4f7';
-                });
-
-                option.addEventListener('mouseleave', function () {
-                    option.style.background = '#fff';
-                });
-
-                option.addEventListener('click', function () {
-                    modelFilter.value = model;
-                    modelFilter.dispatchEvent(new Event('input', { bubbles: true }));
+                option.addEventListener('click', () => {
+                    elements.model.value = model;
                     hideModelSuggestions();
+                    loadProducts(true);
                 });
-
                 modelSuggestions.appendChild(option);
             });
-
-            modelSuggestions.style.display = matches.length ? 'block' : 'none';
+            modelSuggestions.style.display = models.length ? 'block' : 'none';
+        } catch (error) {
+            console.error(error);
         }
+    }
 
-        modelFilter.addEventListener('input', showModelSuggestions);
-
-        modelFilter.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape') {
-                hideModelSuggestions();
-            }
-        });
-
-        document.addEventListener('click', function (event) {
-            if (!modelFilter.parentElement.contains(event.target)) {
-                hideModelSuggestions();
-            }
-        });
-
-        createProductFilters({
-            products: products,
-
-            elements: {
-                productSearch,
-                categoryFilter,
-                brandFilter,
-                modelFilter,
-                sphFilter,
-                cylFilter,
-                addFilter,
-                stockFilter
-            },
-
-            onChange: function (filteredProducts) {
-
-                currentlyFilteredProducts = filteredProducts;
-
-                const filteredIds = new Set(
-                    filteredProducts.map(product => String(product.id))
-                );
-
-                productRows.forEach(function (row) {
-                    const productId = row.dataset.productId;
-
-                    row.style.display = filteredIds.has(productId)
-                        ? ''
-                        : 'none';
-                });
-
-                selectedProductCount.textContent =
-                    filteredProducts.length;
-
-                noResultsRow.style.display =
-                    filteredProducts.length === 0 ? '' : 'none';
-            }
-        });
-
+    elements.category.addEventListener('change', async () => {
+        await loadBrands();
+        loadProducts(true);
     });
 
-</script>
+    [elements.search, elements.brand, elements.sph, elements.cyl, elements.add, elements.stock]
+        .forEach(element => {
+            element.addEventListener('input', scheduleSearch);
+            element.addEventListener('change', scheduleSearch);
+        });
 
+    elements.model.addEventListener('input', () => {
+        clearTimeout(modelTimer);
+        modelTimer = setTimeout(showModelSuggestions, 250);
+        scheduleSearch();
+    });
+    elements.model.addEventListener('keydown', event => {
+        if (event.key === 'Escape') hideModelSuggestions();
+    });
+    document.addEventListener('click', event => {
+        if (!elements.model.parentElement.contains(event.target)) hideModelSuggestions();
+    });
+
+    // Зареждаме следващите 100 продукта само когато потребителят
+    // стигне почти до края на реалния скрол контейнер на списъка.
+    // Слушаме в capture режим, защото scroll събитията на вложени
+    // контейнери не се разпространяват като обикновени bubbling събития.
+    document.addEventListener('scroll', event => {
+        const scroller = event.target;
+        const tableContainer = document.querySelector('.table-container.orders-table');
+
+        if (!tableContainer) return;
+
+        const isDocumentScroller =
+            scroller === document ||
+            scroller === document.documentElement ||
+            scroller === document.body;
+
+        const isListScroller =
+            scroller === tableContainer ||
+            (scroller instanceof Element && scroller.contains(tableContainer));
+
+        if (!isDocumentScroller && !isListScroller) return;
+
+        const isNearBottom = isDocumentScroller
+            ? window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 250
+            : scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 150;
+
+        if (isNearBottom) {
+            loadProducts(false);
+        }
+    }, true);
+
+    form.addEventListener('submit', event => {
+        if (totalProducts === 0) {
+            event.preventDefault();
+            alert('Няма избрани продукти за ревизията.');
+            return;
+        }
+        const filters = currentFilters();
+        document.getElementById('submitStockFilter').value = filters.stockFilter;
+        document.getElementById('submitSearch').value = filters.search;
+        document.getElementById('submitCategory').value = filters.category;
+        document.getElementById('submitBrand').value = filters.brand;
+        document.getElementById('submitModel').value = filters.model;
+        document.getElementById('submitSph').value = filters.sph;
+        document.getElementById('submitCyl').value = filters.cyl;
+        document.getElementById('submitAddPower').value = filters.addPower;
+    });
+
+    loadBrands().then(() => loadProducts(true));
+});
+</script>
 </body>
 </html>

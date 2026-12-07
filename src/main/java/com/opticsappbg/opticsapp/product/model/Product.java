@@ -12,8 +12,14 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(name = "products", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_products_barcode", columnNames = "barcode")})
+@Table(name = "products",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_products_barcode", columnNames = "barcode")
+        },
+        indexes = {
+                @Index(name = "idx_products_delivery_characteristics",
+                        columnList = "category, brand, model, size_or_diameter, sph, cyl, add_power, prism")
+        })
 public class Product {
 
     @Id

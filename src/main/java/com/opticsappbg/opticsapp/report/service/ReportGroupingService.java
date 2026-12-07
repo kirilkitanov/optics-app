@@ -173,7 +173,7 @@ public class ReportGroupingService {
 
     private boolean isOpticalProduct(ReportRow row) {
         return "Стъкла".equals(row.getCategoryName())
-                || "Контактна леща".equals(row.getCategoryName());
+                || "Контактни лещи".equals(row.getCategoryName());
     }
 
     private String normalizeKey(String value) {

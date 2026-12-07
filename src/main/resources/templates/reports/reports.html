@@ -315,7 +315,7 @@
                                 <th th:text="${section.title == 'Задължения от клиенти' ? 'Клиент' : 'Доставчик'}"></th>
                                 <th class="report-number"
                                     th:text="${section.title == 'Задължения от клиенти' ? 'Продажби общо' : 'Доставки общо'}"></th>
-                                <th class="report-number">Нетно платено</th>
+                                <th class="report-number">Платени</th>
                                 <th class="report-number">Салдо</th>
                                 <th>Статус</th>
                             </tr>
@@ -395,7 +395,7 @@
                                     <td th:text="${row.documentType + ' № ' + row.documentNumber}"></td>
                                     <td th:text="${row.productName != null ? row.productName : '—'}"></td>
                                     <td class="report-optical-values"
-                                        th:text="${(row.categoryName == 'Стъкла' or row.categoryName == 'Контактна леща')
+                                        th:text="${(row.categoryName == 'Стъкла' or row.categoryName == 'Контактни лещи')
                                             ? 'S' + #numbers.formatDecimal(row.sph != null ? row.sph : 0, 1, 2, 'POINT')
                                                 + (row.cyl != null and row.cyl != 0 ? ' C' + #numbers.formatDecimal(row.cyl, 1, 2, 'POINT') : '')
                                                 + (row.addPower != null and row.addPower != 0 ? ' A' + #numbers.formatDecimal(row.addPower, 1, 2, 'POINT') : '')
@@ -486,7 +486,7 @@
                                 <th th:if="${filter.primaryGrouping.name() == 'DOCUMENT' and (section.source.name() == 'SALES' or canViewPurchaseValues)}">Метод</th>
                                 <th th:if="${(section.source.name() == 'SALES' or canViewPurchaseValues) and (filter.primaryGrouping.name() == 'DOCUMENT' or filter.primaryGrouping.name() == 'CUSTOMER'
                                             or filter.primaryGrouping.name() == 'SUPPLIER' or filter.primaryGrouping.name() == 'DAY' or filter.primaryGrouping.name() == 'WEEK'
-                                            or filter.primaryGrouping.name() == 'MONTH' or filter.primaryGrouping.name() == 'YEAR')}">Нетно платено</th>
+                                            or filter.primaryGrouping.name() == 'MONTH' or filter.primaryGrouping.name() == 'YEAR')}">Платени</th>
                                 <th th:if="${(section.source.name() == 'SALES' or canViewPurchaseValues) and (filter.primaryGrouping.name() == 'DOCUMENT' or filter.primaryGrouping.name() == 'CUSTOMER'
                                             or filter.primaryGrouping.name() == 'SUPPLIER' or filter.primaryGrouping.name() == 'DAY' or filter.primaryGrouping.name() == 'WEEK'
                                             or filter.primaryGrouping.name() == 'MONTH' or filter.primaryGrouping.name() == 'YEAR')}">Остатък</th>
@@ -609,7 +609,7 @@
                                 <th th:if="${filter.primaryGrouping != null and filter.primaryGrouping.name() == 'DOCUMENT'}">Плащания</th>
                                 <th th:if="${filter.primaryGrouping != null and filter.primaryGrouping.name() == 'DOCUMENT'}">Метод</th>
                                 <th th:if="${filter.primaryGrouping != null and (filter.primaryGrouping.name() == 'DOCUMENT' or filter.primaryGrouping.name() == 'CUSTOMER')}">Стойност на документите</th>
-                                <th th:if="${filter.primaryGrouping != null and (filter.primaryGrouping.name() == 'DOCUMENT' or filter.primaryGrouping.name() == 'CUSTOMER')}">Нетно платено</th>
+                                <th th:if="${filter.primaryGrouping != null and (filter.primaryGrouping.name() == 'DOCUMENT' or filter.primaryGrouping.name() == 'CUSTOMER')}">Платени</th>
                                 <th th:if="${filter.primaryGrouping != null and (filter.primaryGrouping.name() == 'DOCUMENT' or filter.primaryGrouping.name() == 'CUSTOMER')}">Остатък</th>
                                 <th th:if="${filter.primaryGrouping != null and (filter.primaryGrouping.name() == 'DOCUMENT' or filter.primaryGrouping.name() == 'CUSTOMER')}">Статус</th>
                                 <th>Потребител</th>
@@ -629,7 +629,7 @@
                                     <td th:text="${row.productName != null ? row.productName : '—'}"></td>
                                     <td th:text="${row.note != null ? row.note : '—'}"></td>
                                     <td class="report-optical-values"
-                                        th:text="${(row.categoryName == 'Стъкла' or row.categoryName == 'Контактна леща')
+                                        th:text="${(row.categoryName == 'Стъкла' or row.categoryName == 'Контактни лещи')
                                             ? 'S' + #numbers.formatDecimal(row.sph != null ? row.sph : 0, 1, 2, 'POINT')
                                                 + (row.cyl != null and row.cyl != 0 ? ' C' + #numbers.formatDecimal(row.cyl, 1, 2, 'POINT') : '')
                                                 + (row.addPower != null and row.addPower != 0 ? ' A' + #numbers.formatDecimal(row.addPower, 1, 2, 'POINT') : '')

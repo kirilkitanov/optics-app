@@ -31,12 +31,26 @@ public class ProductController {
         return productService.getBrandSuggestions(query, category);
     }
 
+    @GetMapping("/stocktake-brand-options")
+    public List<String> stocktakeBrandOptions(
+            @RequestParam(required = false, defaultValue = "") String category) {
+        return productService.getBrandNamesForCategory(category);
+    }
+
     @GetMapping("/order-model-suggestions")
     public List<String> modelSuggestions(
             @RequestParam String query,
             @RequestParam String category,
             @RequestParam String brand) {
         return productService.getModelSuggestions(query, category, brand);
+    }
+
+    @GetMapping("/stocktake-model-suggestions")
+    public List<String> stocktakeModelSuggestions(
+            @RequestParam String query,
+            @RequestParam(required = false, defaultValue = "") String category,
+            @RequestParam(required = false, defaultValue = "") String brand) {
+        return productService.getStocktakeModelSuggestions(query, category, brand);
     }
 
     @GetMapping("/lookup")

@@ -49,6 +49,16 @@ public interface DeliveryRepository extends JpaRepository<Delivery, Long> {
             Pageable pageable
     );
 
+    @Query("""
+    SELECT DISTINCT d
+    FROM Delivery d
+    JOIN FETCH d.supplier
+    LEFT JOIN FETCH d.items i
+    LEFT JOIN FETCH i.product
+    WHERE d.id = :id
+    """)
+    Optional<Delivery> findByIdWithItemsAndProducts(@Param("id") Long id);
+
     List<Delivery> findBySupplier_Id(Long supplierId);
 
     @Query("""

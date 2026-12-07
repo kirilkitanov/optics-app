@@ -29,6 +29,10 @@ public class DeliveryImportPreviewItem {
     private Integer quantity;
     private BigDecimal purchasePriceAtDelivery;
 
+    // Цена на дребно от Excel и текуща цена на намерения продукт
+    private BigDecimal retailPrice;
+    private BigDecimal currentRetailPrice;
+
     // Резултат от съпоставянето
     private Long productId;
 

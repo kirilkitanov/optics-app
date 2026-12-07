@@ -3,6 +3,11 @@ package com.opticsappbg.opticsapp.web;
 import com.opticsappbg.opticsapp.stocktake.model.Stocktake;
 import com.opticsappbg.opticsapp.stocktake.service.ExcelStocktakeImportService;
 import com.opticsappbg.opticsapp.stocktake.service.StocktakeService;
+import com.opticsappbg.opticsapp.product.service.ProductService;
+import com.opticsappbg.opticsapp.web.dto.ProductListFilterRequest;
+import com.opticsappbg.opticsapp.web.dto.ProductListItemDto;
+import org.springframework.http.ResponseEntity;
+import java.util.Map;
 import com.opticsappbg.opticsapp.user.model.User;
 import com.opticsappbg.opticsapp.user.service.UserService;
 import com.opticsappbg.opticsapp.web.dto.StocktakeCountRequest;
@@ -27,23 +32,76 @@ public class StocktakeController {
     private final StocktakeService stocktakeService;
     private final UserService userService;
     private final ExcelStocktakeImportService excelStocktakeImportService;
+    private final ProductService productService;
 
     @InitBinder
     public void initBinder(WebDataBinder binder) {
         binder.setAutoGrowCollectionLimit(10000);
     }
 
+    @GetMapping("/products/search")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> searchProductsForStocktake(
+            @RequestParam(defaultValue = "all") String stockFilter,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) String model,
+            @RequestParam(required = false) String sph,
+            @RequestParam(required = false) String cyl,
+            @RequestParam(required = false) String addPower,
+            @RequestParam(defaultValue = "0") int page,
+            Authentication authentication) {
+
+        page = Math.max(page, 0);
+
+        ProductListFilterRequest filter = new ProductListFilterRequest(
+                stockFilter, search, category, brand, model, sph, cyl, addPower
+        );
+
+        int pageSize = 100;
+        long total = productService.countProductsForList(filter);
+        int lastPage = total == 0 ? 0 : (int) Math.min((total - 1) / pageSize, Integer.MAX_VALUE / pageSize);
+        page = Math.min(page, lastPage);
+
+        User currentUser = userService.getCurrentUser(authentication);
+        boolean canViewPurchasePrice =
+                currentUser.getRole() == com.opticsappbg.opticsapp.user.model.UserRole.ADMIN
+                        || currentUser.getRole() == com.opticsappbg.opticsapp.user.model.UserRole.OWNER;
+
+        List<ProductListItemDto> products = productService.getProductsForList(
+                        filter, page * pageSize, pageSize
+                ).stream()
+                .map(product -> ProductListItemDto.from(product, canViewPurchasePrice))
+                .toList();
+
+        return ResponseEntity.ok(Map.of(
+                "products", products,
+                "total", total,
+                "page", page,
+                "pageSize", pageSize
+        ));
+    }
+
     @PostMapping
     public String createStocktake(
-            @RequestParam("productIds") List<Long> productIds,
+            @RequestParam(defaultValue = "all") String stockFilter,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) String model,
+            @RequestParam(required = false) String sph,
+            @RequestParam(required = false) String cyl,
+            @RequestParam(required = false) String addPower,
             Authentication authentication) {
 
         User currentUser = userService.getCurrentUser(authentication);
 
-        Stocktake stocktake = stocktakeService.createStocktake(
-                productIds,
-                currentUser
+        ProductListFilterRequest filter = new ProductListFilterRequest(
+                stockFilter, search, category, brand, model, sph, cyl, addPower
         );
+
+        Stocktake stocktake = stocktakeService.createStocktake(filter, currentUser);
 
         return "redirect:/stocktakes/" + stocktake.getId();
     }

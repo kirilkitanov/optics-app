@@ -260,7 +260,7 @@ public class ReportExcelExportService {
 
     private String opticalValues(ReportRow row) {
         if (!"Стъкла".equals(row.getCategoryName())
-                && !"Контактна леща".equals(row.getCategoryName())) {
+                && !"Контактни лещи".equals(row.getCategoryName())) {
             return "—";
         }
         return "S" + value(row.getSph()) + " C" + value(row.getCyl())

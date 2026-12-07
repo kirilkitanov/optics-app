@@ -89,7 +89,7 @@ public class ExcelDeliveryImportService {
                 Row row = sheet.getRow(rowIndex);
 
                 if (row == null ||
-                        isEmptyRow(row, formatter, evaluator)) {
+                        isEmptyRow(row, evaluator)) {
                     continue;
                 }
 
@@ -107,22 +107,24 @@ public class ExcelDeliveryImportService {
                             item
                     );
 
-                    // Разпознаваме продукта, без да записваме промени.
-                    productService.matchProductForDeliveryImport(item);
-
-                    if (item.getErrorMessage() == null) {
-                        validateNewProductBarcodes(
-                                item,
-                                barcodeByNewProductKey,
-                                newProductKeyByBarcode
-                        );
-                    }
-
                 } catch (IllegalArgumentException ex) {
                     item.setErrorMessage(ex.getMessage());
                 }
 
                 preview.getItems().add(item);
+            }
+
+            // Съпоставяме всички редове наведнъж, за да не изпълняваме заявки за всеки ред.
+            productService.matchProductsForDeliveryImport(preview.getItems());
+
+            for (DeliveryImportPreviewItem item : preview.getItems()) {
+                if (item.getErrorMessage() == null) {
+                    validateNewProductBarcodes(
+                            item,
+                            barcodeByNewProductKey,
+                            newProductKeyByBarcode
+                    );
+                }
             }
 
             if (preview.getItems().isEmpty()) {
@@ -233,6 +235,22 @@ public class ExcelDeliveryImportService {
                 "costprice"
         );
 
+        // Цената на дребно е незадължителна и се използва само за нов продукт.
+        BigDecimal retailPrice = getDecimal(
+                row, headers, formatter, evaluator,
+                "ценанадребно",
+                "retailprice",
+                "saleprice",
+                "sellingprice"
+        );
+
+        if (retailPrice != null
+                && retailPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException(
+                    "Цената на дребно не може да бъде отрицателна."
+            );
+        }
+
         if (purchasePrice == null) {
             throw new IllegalArgumentException(
                     "Липсва доставна цена."
@@ -256,6 +274,7 @@ public class ExcelDeliveryImportService {
         item.setPrism(prism);
         item.setQuantity(quantity);
         item.setPurchasePriceAtDelivery(purchasePrice);
+        item.setRetailPrice(retailPrice);
     }
 
     private void validateNewProductBarcodes(
@@ -452,13 +471,38 @@ public class ExcelDeliveryImportService {
 
     private boolean isEmptyRow(
             Row row,
-            DataFormatter formatter,
             FormulaEvaluator evaluator) {
 
+        // Не форматираме всяка клетка само за да проверим дали редът е празен.
+        // При реалните редове обикновено първата попълнена клетка приключва проверката.
         for (Cell cell : row) {
-            if (!formatter.formatCellValue(cell, evaluator)
-                    .trim().isEmpty()) {
-                return false;
+            CellType type = cell.getCellType();
+            CellValue formulaValue = null;
+
+            if (type == CellType.FORMULA) {
+                formulaValue = evaluator.evaluate(cell);
+                if (formulaValue == null) {
+                    continue;
+                }
+                type = formulaValue.getCellType();
+            }
+
+            switch (type) {
+                case BLANK, _NONE -> {
+                    // Продължаваме към следващата клетка.
+                }
+                case STRING -> {
+                    String value = formulaValue != null
+                            ? formulaValue.getStringValue()
+                            : cell.getStringCellValue();
+                    if (value != null && !value.trim().isEmpty()) {
+                        return false;
+                    }
+                }
+                default -> {
+                    // Числа, булеви стойности и грешки означават непразен ред.
+                    return false;
+                }
             }
         }
 

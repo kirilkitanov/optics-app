@@ -17,7 +17,10 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Table(name = "order_items")
+@Table(name = "order_items", indexes = {
+        @Index(name = "idx_order_items_product_purchase_price",
+                columnList = "product_id, purchase_price_at_sale")
+})
 public class OrderItem {
 
     @Id

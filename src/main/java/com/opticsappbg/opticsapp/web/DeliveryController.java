@@ -2,6 +2,8 @@ package com.opticsappbg.opticsapp.web;
 
 import com.opticsappbg.opticsapp.delivery.model.Delivery;
 import com.opticsappbg.opticsapp.delivery.service.DeliveryService;
+import com.opticsappbg.opticsapp.delivery.service.DeliveryDraftService;
+import com.opticsappbg.opticsapp.delivery.service.DeliveryDraftProcessingService;
 import com.opticsappbg.opticsapp.delivery.service.ExcelDeliveryExportService;
 import com.opticsappbg.opticsapp.delivery.service.ExcelDeliveryImportService;
 import com.opticsappbg.opticsapp.product.service.ProductService;
@@ -31,6 +33,8 @@ import java.net.URLEncoder;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import jakarta.servlet.http.HttpSession;
 import java.time.LocalDate;
 import java.nio.charset.StandardCharsets;
 
@@ -40,6 +44,8 @@ import java.nio.charset.StandardCharsets;
 public class DeliveryController {
 
     private final DeliveryService deliveryService;
+    private final DeliveryDraftService deliveryDraftService;
+    private final DeliveryDraftProcessingService deliveryDraftProcessingService;
     private final SupplierPaymentService supplierPaymentService;
     private final ProductService productService;
     private final SupplierService supplierService;
@@ -165,12 +171,32 @@ public class DeliveryController {
     }
 
     @GetMapping("/new")
-    public String showNewDeliveryForm(Model model) {
-        CreateDeliveryRequest request = new CreateDeliveryRequest();
+    public String showNewDeliveryForm(
+            Model model,
+            Authentication authentication,
+            HttpSession session) {
 
-        request.setItems(List.of(new CreateDeliveryItemRequest()));
+        Long ownerUserId = userService.getCurrentUser(authentication).getId();
+
+        // Всяко отваряне на „Нова доставка“ започва с чиста форма.
+        // Не възстановяваме предишни чернови или данни от стара фактура.
+        session.removeAttribute("activeDeliveryDraft:new");
+
+        CreateDeliveryRequest request = new CreateDeliveryRequest();
+        CreateDeliveryItemRequest initialItem = new CreateDeliveryItemRequest();
+        initialItem.setCategory(com.opticsappbg.opticsapp.product.model.ProductCategory.LENS);
+        initialItem.setQuantity(1);
+        initialItem.setSph(BigDecimal.ZERO);
+        initialItem.setCyl(BigDecimal.ZERO);
+        initialItem.setAddPower(BigDecimal.ZERO);
+        initialItem.setPrism(BigDecimal.ZERO);
+        request.setItems(List.of(initialItem));
+
+        var draft = deliveryDraftService.createFromRequest(request, ownerUserId, null);
+        session.setAttribute("activeDeliveryDraft:new", draft.getId());
 
         model.addAttribute("createDeliveryRequest", request);
+        model.addAttribute("deliveryDraftId", draft.getId());
 
         return "deliveries/new-delivery";
     }
@@ -206,11 +232,61 @@ public class DeliveryController {
     }
 
     @GetMapping("/{id}/edit")
-    public String editDelivery(@PathVariable Long id, Model model) {
+    public String editDelivery(
+            @PathVariable Long id,
+            Model model,
+            Authentication authentication,
+            HttpSession session) {
 
-        CreateDeliveryRequest request = deliveryService.getDeliveryForEdit(id);
+        Long ownerUserId = userService.getCurrentUser(authentication).getId();
+        String sessionKey = "activeDeliveryDraft:edit:" + id;
+        String draftId = (String) session.getAttribute(sessionKey);
+        CreateDeliveryRequest request;
+
+        if (draftId != null) {
+            try {
+                var existingDraft = deliveryDraftService.getDraft(draftId, ownerUserId);
+                if ("EDITING".equals(existingDraft.getStatus())) {
+                    request = deliveryDraftService.toDeliveryRequest(draftId, ownerUserId);
+                    model.addAttribute("createDeliveryRequest", request);
+                    model.addAttribute("deliveryId", id);
+                    model.addAttribute("deliveryDraftId", draftId);
+                    model.addAttribute("draftRecoveryMessage", existingDraft.getLastError());
+                    if (request.getSupplierId() != null) {
+                        model.addAttribute("selectedSupplier",
+                                supplierService.getSupplierById(request.getSupplierId()));
+                    }
+                    return "deliveries/new-delivery";
+                }
+            } catch (RuntimeException ignored) {
+                // Ако черновата вече не е налична, зареждаме доставката отново.
+            }
+            session.removeAttribute(sessionKey);
+        }
+
+        var recoverableDraft = deliveryDraftService.findLatestEditDraft(ownerUserId, id);
+        if (recoverableDraft.isPresent()) {
+            draftId = recoverableDraft.get().getId();
+            session.setAttribute(sessionKey, draftId);
+            request = deliveryDraftService.toDeliveryRequest(draftId, ownerUserId);
+            model.addAttribute("createDeliveryRequest", request);
+            model.addAttribute("deliveryId", id);
+            model.addAttribute("deliveryDraftId", draftId);
+            model.addAttribute("draftRecoveryMessage", recoverableDraft.get().getLastError());
+            if (request.getSupplierId() != null) {
+                model.addAttribute("selectedSupplier",
+                        supplierService.getSupplierById(request.getSupplierId()));
+            }
+            return "deliveries/new-delivery";
+        }
+
+        request = deliveryService.getDeliveryForEdit(id);
+        var draft = deliveryDraftService.createFromRequest(request, ownerUserId, id);
+        session.setAttribute(sessionKey, draft.getId());
+
         model.addAttribute("createDeliveryRequest", request);
         model.addAttribute("deliveryId", id);
+        model.addAttribute("deliveryDraftId", draft.getId());
 
         if (request.getSupplierId() != null) {
             model.addAttribute(
@@ -267,6 +343,77 @@ public class DeliveryController {
         }
     }
 
+    @PostMapping("/drafts/{draftId}/header")
+    @ResponseBody
+    public ResponseEntity<Void> saveDeliveryDraftHeader(
+            @PathVariable String draftId,
+            @RequestBody CreateDeliveryRequest header,
+            Authentication authentication) {
+
+        Long ownerUserId = userService.getCurrentUser(authentication).getId();
+        deliveryDraftService.saveHeader(draftId, ownerUserId, header);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/drafts/{draftId}/items/{lineNumber}")
+    @ResponseBody
+    public ResponseEntity<Void> saveDeliveryDraftItem(
+            @PathVariable String draftId,
+            @PathVariable int lineNumber,
+            @RequestBody CreateDeliveryItemRequest item,
+            Authentication authentication) {
+
+        Long ownerUserId = userService.getCurrentUser(authentication).getId();
+        deliveryDraftService.saveItem(draftId, ownerUserId, lineNumber, item);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/drafts/{draftId}/items/{lineNumber}")
+    @ResponseBody
+    public ResponseEntity<Void> removeDeliveryDraftItem(
+            @PathVariable String draftId,
+            @PathVariable int lineNumber,
+            Authentication authentication) {
+
+        Long ownerUserId = userService.getCurrentUser(authentication).getId();
+        deliveryDraftService.removeItem(draftId, ownerUserId, lineNumber);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/drafts/{draftId}/save")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> saveDeliveryDraft(
+            @PathVariable String draftId,
+            @RequestBody CreateDeliveryRequest header,
+            Authentication authentication,
+            HttpSession session) {
+
+        Long ownerUserId = userService.getCurrentUser(authentication).getId();
+        try {
+            Long deliveryId = deliveryDraftProcessingService.save(draftId, ownerUserId, header);
+
+            java.util.Enumeration<String> sessionKeys = session.getAttributeNames();
+            while (sessionKeys.hasMoreElements()) {
+                String key = sessionKeys.nextElement();
+                if (key.startsWith("activeDeliveryDraft:")
+                        && draftId.equals(session.getAttribute(key))) {
+                    session.removeAttribute(key);
+                }
+            }
+
+            return ResponseEntity.ok(Map.of(
+                    "deliveryId", deliveryId,
+                    "redirectUrl", "/deliveries"
+            ));
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", exception.getMessage() == null
+                            ? "Доставката не беше записана."
+                            : exception.getMessage()
+            ));
+        }
+    }
+
     @GetMapping("/import")
     public String showDeliveryImportPage() {
         return "deliveries/delivery-import";
@@ -286,6 +433,7 @@ public class DeliveryController {
     public String previewDeliveryImport(
             @RequestParam("file") MultipartFile file,
             @ModelAttribute CreateDeliveryRequest request,
+            HttpSession session,
             Model model) {
 
         model.addAttribute("createDeliveryRequest", request);
@@ -296,6 +444,15 @@ public class DeliveryController {
 
             model.addAttribute("preview", preview);
 
+            if (preview.isValid()) {
+                String previewId = UUID.randomUUID().toString();
+                session.setAttribute(
+                        "deliveryImportPreview:" + previewId,
+                        preview
+                );
+                model.addAttribute("previewId", previewId);
+            }
+
         } catch (IllegalArgumentException | IOException e) {
             model.addAttribute("errorMessage", e.getMessage());
         }
@@ -305,13 +462,41 @@ public class DeliveryController {
 
     @PostMapping("/import/transfer")
     public String transferImportedItemsToDelivery(
+            @RequestParam String previewId,
             @ModelAttribute("createDeliveryRequest") CreateDeliveryRequest request,
-            Model model) {
+            HttpSession session,
+            Model model,
+            Authentication authentication) {
 
-        if (request.getSupplierId() != null) {
+        Object storedPreview = session.getAttribute(
+                "deliveryImportPreview:" + previewId
+        );
+
+        if (!(storedPreview instanceof DeliveryImportPreview preview)
+                || !preview.isValid()) {
+            model.addAttribute(
+                    "errorMessage",
+                    "Прегледът на Excel файла е изтекъл или не е намерен. Моля, качете файла отново."
+            );
+            return "deliveries/delivery-import";
+        }
+
+        Long ownerUserId = userService.getCurrentUser(authentication).getId();
+        var draft = deliveryDraftService.createFromPreview(preview, ownerUserId, request);
+        CreateDeliveryRequest draftRequest =
+                deliveryDraftService.toDeliveryRequest(draft.getId(), ownerUserId);
+
+        // Премахваме preview от сесията само след успешно записване на черновата.
+        session.removeAttribute("deliveryImportPreview:" + previewId);
+
+        session.setAttribute("activeDeliveryDraft:new", draft.getId());
+        model.addAttribute("createDeliveryRequest", draftRequest);
+        model.addAttribute("deliveryDraftId", draft.getId());
+
+        if (draftRequest.getSupplierId() != null) {
             model.addAttribute(
                     "selectedSupplier",
-                    supplierService.getSupplierById(request.getSupplierId())
+                    supplierService.getSupplierById(draftRequest.getSupplierId())
             );
         }
 

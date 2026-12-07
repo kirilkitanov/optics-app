@@ -3,7 +3,8 @@ package com.opticsappbg.opticsapp.stocktake.service;
 import com.opticsappbg.opticsapp.activity.model.ActivityAction;
 import com.opticsappbg.opticsapp.activity.service.ActivityLogService;
 import com.opticsappbg.opticsapp.product.model.Product;
-import com.opticsappbg.opticsapp.product.repository.ProductRepository;
+import com.opticsappbg.opticsapp.product.service.ProductService;
+import com.opticsappbg.opticsapp.web.dto.ProductListFilterRequest;
 import com.opticsappbg.opticsapp.stocktake.model.Stocktake;
 import com.opticsappbg.opticsapp.stocktake.model.StocktakeItem;
 import com.opticsappbg.opticsapp.stocktake.repository.StocktakeRepository;
@@ -15,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -24,13 +24,23 @@ import java.util.Set;
 public class StocktakeService {
 
     private final StocktakeRepository stocktakeRepository;
-    private final ProductRepository productRepository;
+    private final ProductService productService;
     private final ActivityLogService activityLogService;
 
     @Transactional
-    public Stocktake createStocktake(List<Long> productIds, User createdBy) {
+    public Stocktake createStocktake(
+            ProductListFilterRequest filter,
+            User createdBy) {
 
-        if (productIds == null || productIds.isEmpty()) {
+        if (filter == null) {
+            throw new IllegalArgumentException(
+                    "Липсват филтри за избор на продукти."
+            );
+        }
+
+        List<Product> products = productService.getAllFilteredProducts(filter);
+
+        if (products.isEmpty()) {
             throw new IllegalArgumentException(
                     "Не са избрани продукти за ревизията."
             );
@@ -39,23 +49,6 @@ public class StocktakeService {
         if (createdBy == null) {
             throw new IllegalArgumentException(
                     "Не е намерен потребителят, създаващ ревизията."
-            );
-        }
-
-        Set<Long> uniqueIds = new LinkedHashSet<>(productIds);
-
-        if (uniqueIds.contains(null)) {
-            throw new IllegalArgumentException(
-                    "Списъкът съдържа невалиден продукт."
-            );
-        }
-
-        List<Product> products =
-                productRepository.findAllById(uniqueIds);
-
-        if (products.size() != uniqueIds.size()) {
-            throw new IllegalArgumentException(
-                    "Някои от избраните продукти не съществуват."
             );
         }
 

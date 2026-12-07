@@ -16,10 +16,14 @@ import com.opticsappbg.opticsapp.activity.service.ActivityLogService;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -29,12 +33,15 @@ import org.springframework.data.domain.Pageable;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
 @Service
 @RequiredArgsConstructor
 public class DeliveryService {
 
     private final DeliveryRepository deliveryRepository;
+    private final JdbcTemplate jdbcTemplate;
     private final SupplierRepository supplierRepository;
     private final ProductService productService;
     private final ActivityLogService activityLogService;
@@ -72,6 +79,18 @@ public class DeliveryService {
                 .orElseThrow(() ->
                         new IllegalArgumentException("Доставчикът не е намерен.")
                 );
+
+        List<Long> selectedProductIds = request.getItems().stream()
+                .map(CreateDeliveryItemRequest::getProductId)
+                .filter(id -> id != null)
+                .toList();
+        Map<Long, Product> preloadedProducts =
+                productService.findProductsByIds(selectedProductIds);
+        Map<String, Product> resolvedProducts = new HashMap<>();
+        Map<Long, Product> productsToUpdate = new HashMap<>(preloadedProducts);
+        Map<Long, Integer> stockChanges = new HashMap<>();
+        Map<Long, BigDecimal> purchasePrices = new HashMap<>();
+        Map<Long, BigDecimal> firstPurchasePricesForMissingOrderItems = new HashMap<>();
 
         LocalDateTime now = LocalDateTime.now();
 
@@ -117,6 +136,9 @@ public class DeliveryService {
         }
 
         totalBeforeDiscount = totalBeforeDiscount.setScale(2, RoundingMode.HALF_UP);
+
+        Map<String, Product> importedProducts =
+                productService.resolveImportedDeliveryProducts(request.getItems());
 
         // Определяме крайната сума и процента отстъпка.
         BigDecimal discountPercentage = request.getDiscountPercentage() != null
@@ -167,6 +189,8 @@ public class DeliveryService {
         delivery.setTotalAmount(totalAmount.multiply(sign));
 
         // Разпределяме отстъпката между редовете.
+        List<DeliveryItem> itemsToPersist = new java.util.ArrayList<>(request.getItems().size());
+
         BigDecimal allocatedTotal = BigDecimal.ZERO;
 
         for (int i = 0; i < request.getItems().size(); i++) {
@@ -198,7 +222,13 @@ public class DeliveryService {
                             RoundingMode.HALF_UP
                     );
 
-            Product product = productService.findOrCreateFromDelivery(itemRequest);
+            Product product = itemRequest.getNewProductKey() != null
+                    && itemRequest.getProductId() == null
+                    ? importedProducts.get(itemRequest.getNewProductKey())
+                    : productService.findOrCreateFromDelivery(itemRequest, preloadedProducts, resolvedProducts);
+            if (product == null) {
+                throw new IllegalArgumentException("Не беше намерен или създаден продукт от Excel импорта.");
+            }
 
             DeliveryItem deliveryItem = new DeliveryItem();
             deliveryItem.setDelivery(delivery);
@@ -208,25 +238,35 @@ public class DeliveryService {
             deliveryItem.setPurchasePriceAtDelivery(actualPurchasePrice);
             deliveryItem.setCreatedOn(now);
 
-            delivery.getItems().add(deliveryItem);
+            itemsToPersist.add(deliveryItem);
 
-            int stockChange = delivery.getDocumentType() == DeliveryDocumentType.CREDIT_NOTE
-                    ? -itemRequest.getQuantity()
-                    : itemRequest.getQuantity();
+            productsToUpdate.put(product.getId(), product);
 
-            productService.adjustQuantity(product.getId(), stockChange);
+            int stockChange = getStockChange(
+                    delivery.getDocumentType(),
+                    itemRequest.getQuantity()
+            );
+            stockChanges.merge(product.getId(), stockChange, Integer::sum);
 
             if (request.isUpdateProductPurchasePrices()
                     && delivery.getDocumentType() == DeliveryDocumentType.INVOICE) {
-
-                productService.updatePurchasePrice(
-                        product.getId(),
-                        actualPurchasePrice
-                );
+                if (product.getPurchasePrice() == null) {
+                    firstPurchasePricesForMissingOrderItems.putIfAbsent(
+                            product.getId(), actualPurchasePrice);
+                }
+                purchasePrices.put(product.getId(), actualPurchasePrice);
             }
         }
 
-        Delivery savedDelivery = deliveryRepository.save(delivery);
+        productService.applyDeliveryChanges(
+                productsToUpdate,
+                stockChanges,
+                purchasePrices,
+                firstPurchasePricesForMissingOrderItems
+        );
+
+        Delivery savedDelivery = deliveryRepository.saveAndFlush(delivery);
+        insertDeliveryItemsInBatch(savedDelivery.getId(), itemsToPersist);
 
         activityLogService.log(
                 ActivityAction.CREATE,
@@ -361,7 +401,7 @@ public class DeliveryService {
     @Transactional
     public CreateDeliveryRequest getDeliveryForEdit(Long id) {
 
-        Delivery delivery = deliveryRepository.findById(id)
+        Delivery delivery = deliveryRepository.findByIdWithItemsAndProducts(id)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Фактурата не е намерена.")
                 );
@@ -411,7 +451,7 @@ public class DeliveryService {
     @Transactional
     public void updateDelivery(Long id, CreateDeliveryRequest request) {
 
-        Delivery delivery = deliveryRepository.findById(id)
+        Delivery delivery = deliveryRepository.findByIdWithItemsAndProducts(id)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Фактурата не е намерена.")
                 );
@@ -440,17 +480,28 @@ public class DeliveryService {
                         new IllegalArgumentException("Доставчикът не е намерен.")
                 );
 
-        // Връщаме старите количества в склада.
+        List<Long> selectedProductIds = request.getItems().stream()
+                .map(CreateDeliveryItemRequest::getProductId)
+                .filter(productId -> productId != null)
+                .toList();
+        Map<Long, Product> preloadedProducts =
+                productService.findProductsByIds(selectedProductIds);
+        Map<String, Product> resolvedProducts = new HashMap<>();
+        Map<Long, Product> productsToUpdate = new HashMap<>(preloadedProducts);
+        Map<Long, Integer> stockChanges = new HashMap<>();
+        Map<Long, BigDecimal> purchasePrices = new HashMap<>();
+        Map<Long, BigDecimal> firstPurchasePricesForMissingOrderItems = new HashMap<>();
+
+        // Връщаме старите количества в склада чрез общата промяна за продукта.
         for (DeliveryItem oldItem : delivery.getItems()) {
+            Product oldProduct = oldItem.getProduct();
+            productsToUpdate.put(oldProduct.getId(), oldProduct);
+
             int stockChange = getStockChange(
                     delivery.getDocumentType(),
                     oldItem.getQuantity()
             );
-
-            productService.adjustQuantity(
-                    oldItem.getProduct().getId(),
-                    -stockChange
-            );
+            stockChanges.merge(oldProduct.getId(), -stockChange, Integer::sum);
         }
 
         BigDecimal totalBeforeDiscount = BigDecimal.ZERO;
@@ -482,6 +533,9 @@ public class DeliveryService {
         }
 
         totalBeforeDiscount = totalBeforeDiscount.setScale(2, RoundingMode.HALF_UP);
+
+        Map<String, Product> importedProducts =
+                productService.resolveImportedDeliveryProducts(request.getItems());
 
         BigDecimal discountPercentage = request.getDiscountPercentage() != null
                 ? request.getDiscountPercentage()
@@ -545,10 +599,11 @@ public class DeliveryService {
                         && delivery.getDocumentType() == DeliveryDocumentType.INVOICE);
         delivery.setUpdatedOn(LocalDateTime.now());
 
-        // Премахваме старите редове.
-        delivery.getItems().clear();
+        // Премахваме старите редове с една SQL операция вместо хиляди отделни DELETE заявки.
+        jdbcTemplate.update("DELETE FROM delivery_items WHERE delivery_id = ?", id);
 
         // Добавяме новите редове и количествата.
+        List<DeliveryItem> itemsToPersist = new java.util.ArrayList<>(request.getItems().size());
         BigDecimal allocatedTotal = BigDecimal.ZERO;
         LocalDateTime now = LocalDateTime.now();
 
@@ -585,7 +640,13 @@ public class DeliveryService {
                             RoundingMode.HALF_UP
                     );
 
-            Product product = productService.findOrCreateFromDelivery(itemRequest);
+            Product product = itemRequest.getNewProductKey() != null
+                    && itemRequest.getProductId() == null
+                    ? importedProducts.get(itemRequest.getNewProductKey())
+                    : productService.findOrCreateFromDelivery(itemRequest, preloadedProducts, resolvedProducts);
+            if (product == null) {
+                throw new IllegalArgumentException("Не беше намерен или създаден продукт от Excel импорта.");
+            }
 
             DeliveryItem deliveryItem = new DeliveryItem();
             deliveryItem.setDelivery(delivery);
@@ -594,37 +655,83 @@ public class DeliveryService {
             deliveryItem.setOriginalPurchasePriceAtDelivery(itemRequest.getPurchasePriceAtDelivery());
             deliveryItem.setPurchasePriceAtDelivery(actualPurchasePrice);
             deliveryItem.setCreatedOn(now);
-            delivery.getItems().add(deliveryItem);
+            itemsToPersist.add(deliveryItem);
 
-            productService.adjustQuantity(
-                    product.getId(),
-                    getStockChange(
-                            delivery.getDocumentType(),
-                            itemRequest.getQuantity()
-                    )
+            productsToUpdate.put(product.getId(), product);
+
+            int stockChange = getStockChange(
+                    delivery.getDocumentType(),
+                    itemRequest.getQuantity()
             );
+            stockChanges.merge(product.getId(), stockChange, Integer::sum);
 
             if (request.isUpdateProductPurchasePrices()
                     && delivery.getDocumentType() == DeliveryDocumentType.INVOICE) {
-
-                productService.updatePurchasePrice(
-                        product.getId(),
-                        actualPurchasePrice
-                );
+                if (product.getPurchasePrice() == null) {
+                    firstPurchasePricesForMissingOrderItems.putIfAbsent(
+                            product.getId(), actualPurchasePrice);
+                }
+                purchasePrices.put(product.getId(), actualPurchasePrice);
             }
         }
 
-        Delivery savedDelivery = deliveryRepository.save(delivery);
+        productService.applyDeliveryChanges(
+                productsToUpdate,
+                stockChanges,
+                purchasePrices,
+                firstPurchasePricesForMissingOrderItems
+        );
+
+        deliveryRepository.flush();
+        insertDeliveryItemsInBatch(id, itemsToPersist);
 
         activityLogService.log(
                 ActivityAction.UPDATE,
                 "DELIVERY",
-                savedDelivery.getId(),
+                delivery.getId(),
                 "Редактирана доставка №"
-                        + savedDelivery.getInvoiceNumber()
+                        + delivery.getInvoiceNumber()
                         + " от доставчик "
-                        + savedDelivery.getSupplier().getCompanyName()
+                        + delivery.getSupplier().getCompanyName()
         );
+    }
+
+    private void insertDeliveryItemsInBatch(
+            Long deliveryId,
+            List<DeliveryItem> items) {
+
+        if (items.isEmpty()) {
+            return;
+        }
+
+        String sql = """
+                INSERT INTO delivery_items (
+                    delivery_id, product_id, quantity, purchase_price_at_delivery,
+                    original_purchase_price_at_delivery, created_on, updated_on
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """;
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+        jdbcTemplate.batchUpdate(sql, new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int index) throws SQLException {
+                DeliveryItem item = items.get(index);
+                ps.setLong(1, deliveryId);
+                ps.setLong(2, item.getProduct().getId());
+                ps.setInt(3, item.getQuantity());
+                ps.setBigDecimal(4, item.getPurchasePriceAtDelivery());
+                ps.setBigDecimal(5, item.getOriginalPurchasePriceAtDelivery());
+                ps.setString(6, item.getCreatedOn().format(formatter));
+                ps.setString(7, item.getUpdatedOn() == null
+                        ? null
+                        : item.getUpdatedOn().format(formatter));
+            }
+
+            @Override
+            public int getBatchSize() {
+                return items.size();
+            }
+        });
     }
 
     private int getStockChange(DeliveryDocumentType documentType, int quantity) {

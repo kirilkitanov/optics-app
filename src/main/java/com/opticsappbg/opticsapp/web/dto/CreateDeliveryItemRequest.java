@@ -25,4 +25,7 @@ public class CreateDeliveryItemRequest {
 
     private Integer quantity;
     private BigDecimal purchasePriceAtDelivery;
+
+    // Използва се само при създаване на нов продукт от доставка.
+    private BigDecimal retailPrice;
 }
