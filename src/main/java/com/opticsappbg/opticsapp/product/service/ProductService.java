@@ -538,6 +538,43 @@ public class ProductService {
                 .orElseThrow(() -> new IllegalArgumentException("Невалидна категория."));
     }
 
+    public boolean isExactNumericSearch(String search) {
+        return search != null && search.trim().matches("-?\\d+[.,]\\d{2}");
+    }
+
+    private BigDecimal toExactNumericSearchValue(String search) {
+        if (!isExactNumericSearch(search)) {
+            throw new IllegalArgumentException("Невалидна числова стойност за търсене.");
+        }
+        return new BigDecimal(search.trim().replace(',', '.'));
+    }
+
+    public List<Product> getProductsForNumericQuickSearch(
+            ProductListFilterRequest filter, int offset, int limit) {
+        ListFilterValues values = toListFilterValues(filter);
+        return productRepository.findProductsByExactNumericLensValue(
+                values.stockFilter(), toExactNumericSearchValue(values.search()),
+                values.search(), limit, offset);
+    }
+
+    public long countProductsForNumericQuickSearch(ProductListFilterRequest filter) {
+        ListFilterValues values = toListFilterValues(filter);
+        return productRepository.countProductsByExactNumericLensValue(
+                values.stockFilter(), toExactNumericSearchValue(values.search()), values.search());
+    }
+
+    public long[] countStockGroupsForNumericQuickSearch(ProductListFilterRequest filter) {
+        ListFilterValues values = toListFilterValues(filter);
+        List<Object[]> rows = productRepository.countStockGroupsByExactNumericLensValue(
+                values.stockFilter(), toExactNumericSearchValue(values.search()), values.search());
+        if (rows == null || rows.isEmpty() || rows.get(0) == null) return new long[]{0, 0};
+        Object[] result = rows.get(0);
+        return new long[]{
+                result.length > 0 && result[0] != null ? ((Number) result[0]).longValue() : 0,
+                result.length > 1 && result[1] != null ? ((Number) result[1]).longValue() : 0
+        };
+    }
+
     public List<Product> getProductsForList(
             ProductListFilterRequest filter,
             int offset,

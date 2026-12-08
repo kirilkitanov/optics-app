@@ -190,8 +190,12 @@ public class ReportService {
                 categories.stream().map(Enum::name).collect(java.util.stream.Collectors.joining(","));
         DecimalFormat format = new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.US));
 
-        return productRepository.searchReportProducts(normalized, categoryCsv,
-                        brand == null ? "" : brand, model == null ? "" : model, Math.max(0, offset))
+        java.math.BigDecimal numericValue = normalized.matches("-?\\d+\\.\\d{2}")
+                ? new java.math.BigDecimal(normalized)
+                : null;
+
+        return productRepository.searchReportProducts(normalized, numericValue, categoryCsv,
+                brand == null ? "" : brand, model == null ? "" : model, Math.max(0, offset))
                 .stream()
                 .map(p -> new ReportProductOption(p.getId(),
                         p.getBrand() + " " + p.getModel()

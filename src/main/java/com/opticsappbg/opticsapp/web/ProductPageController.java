@@ -61,6 +61,7 @@ public class ProductPageController {
             @ModelAttribute ProductListFilterRequest filter,
             @RequestParam(defaultValue = "0") int offset,
             @RequestParam(defaultValue = "200") int limit,
+            @RequestParam(defaultValue = "false") boolean quickSearch,
             Authentication authentication) {
 
         User currentUser = userService.getCurrentUser(authentication);
@@ -70,14 +71,22 @@ public class ProductPageController {
         int safeOffset = Math.max(0, offset);
         int safeLimit = Math.max(1, Math.min(limit, 500));
 
-        List<ProductListItemDto> products = productService
-                .getProductsForList(filter, safeOffset, safeLimit)
+        boolean exactNumericQuickSearch = quickSearch
+                && productService.isExactNumericSearch(filter.search());
+
+        List<ProductListItemDto> products = (exactNumericQuickSearch
+                ? productService.getProductsForNumericQuickSearch(filter, safeOffset, safeLimit)
+                : productService.getProductsForList(filter, safeOffset, safeLimit))
                 .stream()
                 .map(product -> ProductListItemDto.from(product, canViewPurchasePrice))
                 .toList();
 
-        long total = productService.countProductsForList(filter);
-        long[] stockCounts = productService.countStockGroupsForList(filter);
+        long total = exactNumericQuickSearch
+                ? productService.countProductsForNumericQuickSearch(filter)
+                : productService.countProductsForList(filter);
+        long[] stockCounts = exactNumericQuickSearch
+                ? productService.countStockGroupsForNumericQuickSearch(filter)
+                : productService.countStockGroupsForList(filter);
 
         return new ProductListPageDto(
                 products,

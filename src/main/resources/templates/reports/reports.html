@@ -87,9 +87,17 @@
 
                         <label>
                             <span>Модел</span>
-                            <select id="reportModelSelect" th:field="*{model}" th:attr="data-selected-model=${filter.model}" disabled>
-                                <option value="">Всички модели</option>
-                            </select>
+                            <input type="hidden" id="reportModelSelect" th:field="*{model}">
+                            <div class="report-product-picker">
+                                <input type="text"
+                                       id="reportModelSearch"
+                                       class="report-product-search"
+                                       th:attr="data-selected-model=${filter.model}"
+                                       placeholder="Въведи модел..."
+                                       autocomplete="off"
+                                       disabled>
+                                <div class="report-product-suggestions" id="reportModelSuggestions" hidden></div>
+                            </div>
                         </label>
 
                         <label class="report-product-field">

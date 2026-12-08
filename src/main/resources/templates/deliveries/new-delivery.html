@@ -15,6 +15,7 @@
             contain-intrinsic-size: auto 210px;
         }
     </style>
+
 </head>
 <body>
 
@@ -367,11 +368,19 @@
                         </div>
                     </div>
 
-                    <button type="button" id="addRowBtn" class="btn-new-order">
-                        Добави продукт
-                    </button>
+                    <div class="product-entry-summary-row">
+                        <div class="quick-product-tools">
+                            <button type="button" id="addRowBtn" class="btn-new-order">Нов ред</button>
+                            <div class="quick-product-search">
+                                <input type="text" id="quickProductSearch"
+                                       class="status-select"
+                                       placeholder="Общо търсене на продукт: баркод, марка, модел..."
+                                       autocomplete="off">
+                                <div id="quickProductSearchResults" class="quick-product-results" hidden></div>
+                            </div>
+                        </div>
 
-                    <div class="financial-box">
+                        <div class="financial-box">
 
                         <div class="financial-group">
                             <label>Общо</label>
@@ -399,6 +408,7 @@
                                    step="0.01"
                                    name="totalAmount"
                                    th:value="${createDeliveryRequest.totalAmount}">
+                        </div>
                         </div>
                     </div>
 
@@ -893,6 +903,270 @@
             addButton.disabled = false;
         }
     });
+
+
+    (function initQuickProductSearch() {
+        const input = document.getElementById('quickProductSearch');
+        const resultsBox = document.getElementById('quickProductSearchResults');
+        if (!input || !resultsBox) return;
+
+        document.body.appendChild(resultsBox);
+
+        let timer = null;
+        let requestId = 0;
+        let currentQuery = '';
+        let nextOffset = 0;
+        let hasMore = false;
+        let isLoadingMore = false;
+        let addingProduct = false;
+        let searchParams = null;
+
+        function hideResults() {
+            resultsBox.hidden = true;
+            resultsBox.innerHTML = '';
+            hasMore = false;
+            nextOffset = 0;
+        }
+
+        function positionResults() {
+            if (resultsBox.hidden) return;
+            const rect = input.getBoundingClientRect();
+            const gap = 4;
+            const below = window.innerHeight - rect.bottom - gap;
+            const above = rect.top - gap;
+            const showAbove = below < 180 && above > below;
+            const maxHeight = Math.min(320, Math.max(60, showAbove ? above : below));
+
+            resultsBox.style.left = Math.max(0, rect.left) + 'px';
+            resultsBox.style.width = Math.min(rect.width, window.innerWidth - Math.max(0, rect.left)) + 'px';
+            resultsBox.style.maxHeight = maxHeight + 'px';
+            resultsBox.style.top = (showAbove ? Math.max(0, rect.top - maxHeight - gap) : rect.bottom + gap) + 'px';
+        }
+
+        window.addEventListener('scroll', positionResults, true);
+        window.addEventListener('resize', positionResults);
+
+        function formatLensValue(value) {
+            const number = Number(String(value ?? 0).replace(',', '.'));
+            return Number.isFinite(number) ? number.toFixed(2) : String(value ?? '');
+        }
+
+        function isNonZero(value) {
+            return Number(String(value ?? 0).replace(',', '.')) !== 0;
+        }
+
+        function describeProduct(product) {
+            const main = [product.categoryDisplayName, product.brand, product.model]
+                .filter(Boolean).join(' · ');
+            const details = [
+                product.barcode ? 'Баркод: ' + product.barcode : 'Без баркод',
+                product.sizeOrDiameter ? 'Размер: ' + product.sizeOrDiameter : '',
+                product.category === 'LENS'
+                    ? [
+                        'SPH ' + formatLensValue(product.sph),
+                        isNonZero(product.cyl) ? 'CYL ' + formatLensValue(product.cyl) : '',
+                        isNonZero(product.addPower) ? 'ADD ' + formatLensValue(product.addPower) : '',
+                        isNonZero(product.prism) ? 'PRISM ' + formatLensValue(product.prism) : ''
+                    ].filter(Boolean).join(' / ')
+                    : ''
+            ].filter(Boolean).join(' · ');
+            return {main, details};
+        }
+
+        function appendProductResult(product) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'quick-product-result';
+            const description = describeProduct(product);
+            const title = document.createElement('span');
+            title.className = 'quick-product-result-title';
+            title.textContent = description.main || 'Продукт';
+            const details = document.createElement('span');
+            details.className = 'quick-product-result-details';
+            details.textContent = description.details;
+            button.appendChild(title);
+            button.appendChild(details);
+            button.addEventListener('click', () => addSelectedProduct(product));
+            resultsBox.appendChild(button);
+        }
+
+        function setField(row, selector, value) {
+            const field = row.querySelector(selector);
+            if (field) field.value = value ?? '';
+        }
+
+        async function addSelectedProduct(product) {
+            if (addingProduct) return;
+            addingProduct = true;
+            try {
+                const container = document.getElementById('prescriptionItems');
+                const rows = Array.from(container.querySelectorAll('.item-row'));
+                if (!rows.length) {
+                    showProductError('Няма ред, от който да се създаде нов продуктов ред.');
+                    return;
+                }
+
+                const isEmptyRow = row => {
+                    const value = selector => row.querySelector(selector)?.value?.trim() || '';
+                    return !value('.barcode-input')
+                        && !value('.brand-input')
+                        && !value('.model-input')
+                        && !value('.product-id-input')
+                        && !value('input[name$=".sizeOrDiameter"]');
+                };
+
+                let row = rows.find(isEmptyRow);
+                if (!row) {
+                    row = rows[0].cloneNode(true);
+                    row.querySelectorAll('input, select').forEach(field => {
+                        if (field.tagName === 'INPUT') {
+                            field.value = field.name.endsWith('.quantity') ? '1'
+                                : (field.name.endsWith('.sph') || field.name.endsWith('.cyl')
+                                    || field.name.endsWith('.addPower') || field.name.endsWith('.prism')) ? '0' : '';
+                        } else if (field.tagName === 'SELECT') {
+                            field.selectedIndex = 0;
+                        }
+                        if (field.name) field.name = 'items[' + rows.length + '].' + field.name.split('.').pop();
+                    });
+                    container.appendChild(row);
+                }
+
+                const category = row.querySelector('.category-trigger');
+                if (category) category.value = product.category || 'LENS';
+                setField(row, '.barcode-input', product.barcode);
+                setField(row, '.product-id-input', product.id);
+                setField(row, '.brand-input', product.brand);
+                setField(row, '.model-input', product.model);
+                setField(row, 'input[name$=".sizeOrDiameter"]', product.sizeOrDiameter);
+                setField(row, 'input[name$=".sph"]', product.sph ?? 0);
+                setField(row, 'input[name$=".cyl"]', product.cyl ?? 0);
+                setField(row, 'input[name$=".addPower"]', product.addPower ?? 0);
+                setField(row, 'input[name$=".prism"]', product.prism ?? 0);
+                setField(row, 'input[name$=".quantity"]', 1);
+                setField(row, 'input[name$=".retailPrice"]', product.retailPrice);
+                setField(row, 'input[name$=".purchasePriceAtDelivery"]', product.purchasePrice);
+
+                if (category) toggleFieldsByCategory(category);
+                reindexRows();
+                recalcBaseTotal();
+
+                await flushPendingDraftSaves();
+                scheduleDraftItemSave(row);
+                clearTimeout(row._draftSaveTimer);
+                await sendDraftItem(row);
+
+                hideResults();
+                input.value = '';
+                input.focus();
+            } catch (error) {
+                console.error('Грешка при добавяне на намерения продукт:', error);
+                showProductError(error.message || 'Продуктът не беше добавен.');
+            } finally {
+                addingProduct = false;
+            }
+        }
+
+        async function loadMoreProducts() {
+            if (!hasMore || isLoadingMore || !searchParams) return;
+            isLoadingMore = true;
+
+            const loading = document.createElement('div');
+            loading.className = 'quick-product-result quick-product-loading';
+            loading.textContent = 'Зареждане...';
+            resultsBox.appendChild(loading);
+
+            try {
+                const params = new URLSearchParams(searchParams);
+                params.set('offset', String(nextOffset));
+                const response = await fetch('/products/list-data?' + params.toString());
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const data = await response.json();
+                if (currentQuery !== input.value.trim()) return;
+
+                const moreProducts = data.content || [];
+                moreProducts.forEach(appendProductResult);
+                nextOffset += moreProducts.length;
+                hasMore = Boolean(data.hasMore) && moreProducts.length > 0;
+                positionResults();
+            } catch (error) {
+                console.error('Грешка при зареждане на още продукти:', error);
+                const errorMessage = document.createElement('div');
+                errorMessage.className = 'quick-product-result';
+                errorMessage.textContent = 'Грешка при зареждане. Превърти отново до края, за да опиташ пак.';
+                resultsBox.appendChild(errorMessage);
+            } finally {
+                loading.remove();
+                isLoadingMore = false;
+            }
+        }
+
+        resultsBox.addEventListener('scroll', () => {
+            const distanceToBottom = resultsBox.scrollHeight
+                - resultsBox.scrollTop
+                - resultsBox.clientHeight;
+
+            if (distanceToBottom <= 60) {
+                loadMoreProducts();
+            }
+        });
+
+        async function searchProducts() {
+            const query = input.value.trim();
+            const currentRequest = ++requestId;
+            currentQuery = query;
+            if (query.length < 2) {
+                hideResults();
+                return;
+            }
+
+            // Използваме общото търсене по същия начин като страницата „Продукти“.
+            // Числата не се пренасочват автоматично към SPH/CYL/ADD филтри.
+            searchParams = new URLSearchParams({
+                stockFilter: 'all',
+                search: query,
+                offset: '0',
+                limit: '10',
+                quickSearch: 'true'
+            });
+
+            resultsBox.innerHTML = '<div class="quick-product-result">Търсене...</div>';
+            resultsBox.hidden = false;
+            positionResults();
+            try {
+                const response = await fetch('/products/list-data?' + searchParams.toString());
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const data = await response.json();
+                if (currentRequest !== requestId || query !== input.value.trim()) return;
+                resultsBox.innerHTML = '';
+                const products = data.content || [];
+                if (!products.length) {
+                    resultsBox.innerHTML = '<div class="quick-product-result">Няма намерени продукти.</div>';
+                } else {
+                    products.forEach(appendProductResult);
+                    nextOffset = products.length;
+                    hasMore = Boolean(data.hasMore);
+
+                }
+                positionResults();
+            } catch (error) {
+                if (currentRequest !== requestId) return;
+                console.error('Грешка при общото търсене на продукт:', error);
+                resultsBox.innerHTML = '<div class="quick-product-result">Грешка при търсенето.</div>';
+                positionResults();
+            }
+        }
+
+        input.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(searchProducts, 250);
+        });
+        document.addEventListener('click', event => {
+            if (!input.contains(event.target) && !resultsBox.contains(event.target)) hideResults();
+        });
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Escape') hideResults();
+        });
+    })();
 
     async function removeRow(button) {
         const container = document.getElementById('prescriptionItems');

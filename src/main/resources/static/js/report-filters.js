@@ -5,6 +5,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const categoryOptions = document.getElementById('reportCategoryOptions');
     const brandSelect = document.getElementById('reportBrandSelect');
     const modelSelect = document.getElementById('reportModelSelect');
+    const modelSearch = document.getElementById('reportModelSearch');
+    const modelSuggestions = document.getElementById('reportModelSuggestions');
     const productSelect = document.getElementById('reportProductSelect');
     const search = document.getElementById('reportProductSearch');
     const suggestions = document.getElementById('reportProductSuggestions');
@@ -35,7 +37,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let currentMatches = [];
     let lastClickedSuggestionIndex = -1;
 
-    if (!form || !productSelect || !brandSelect || !modelSelect || !search) return;
+    if (!form || !productSelect || !brandSelect || !modelSelect || !modelSearch || !modelSuggestions || !search) return;
 
     const initiallySelectedProducts = Array.from(productSelect.options)
         .filter(option => option.value && option.selected)
@@ -323,15 +325,89 @@ document.addEventListener('DOMContentLoaded', function () {
         refreshModels(modelSelect.value);
     }
 
-    function refreshModels(preferredModel = modelSelect.value) {
+    function getAvailableModels() {
         const categories = getCategories();
         const available = filterOptions.filter(item =>
             (!categories.length || categories.includes(item.category)) &&
             (!brandSelect.value || item.brand === brandSelect.value));
-        const models = [...new Set(available.map(item=>item.model).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'bg'));
-        fillSelect(modelSelect, models, 'Всички модели', preferredModel);
-        modelSelect.disabled = models.length === 0;
+        return [...new Set(available.map(item => item.model).filter(Boolean))]
+            .sort((a, b) => a.localeCompare(b, 'bg'));
     }
+
+    function refreshModels(preferredModel = modelSelect.value) {
+        const models = getAvailableModels();
+        const selectedModel = models.includes(preferredModel) ? preferredModel : '';
+        modelSelect.value = selectedModel;
+        modelSearch.value = selectedModel;
+        modelSearch.disabled = models.length === 0;
+        modelSearch.placeholder = models.length ? 'Въведи модел...' : 'Няма налични модели';
+        modelSuggestions.replaceChildren();
+        modelSuggestions.hidden = true;
+    }
+
+    let modelMatches = [];
+    let modelDisplayedCount = 0;
+    let modelLoadingMore = false;
+
+    function appendModelSuggestions() {
+        if (modelLoadingMore || modelDisplayedCount >= modelMatches.length) return;
+        modelLoadingMore = true;
+
+        const nextModels = modelMatches.slice(modelDisplayedCount, modelDisplayedCount + 10);
+        nextModels.forEach(model => {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'report-product-suggestion';
+            option.textContent = model;
+            option.addEventListener('mousedown', event => event.preventDefault());
+            option.addEventListener('click', () => {
+                modelSearch.value = model;
+                modelSelect.value = model;
+                modelSuggestions.hidden = true;
+                modelSuggestions.replaceChildren();
+                modelSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            modelSuggestions.appendChild(option);
+        });
+
+        modelDisplayedCount += nextModels.length;
+        modelLoadingMore = false;
+    }
+
+    function renderModelSuggestions() {
+        const query = normalize(modelSearch.value);
+        modelSuggestions.replaceChildren();
+        modelMatches = [];
+        modelDisplayedCount = 0;
+        modelLoadingMore = false;
+
+        if (!query) {
+            modelSuggestions.hidden = true;
+            return;
+        }
+
+        modelMatches = getAvailableModels()
+            .filter(model => normalize(model).includes(query));
+
+        if (!modelMatches.length) {
+            const empty = document.createElement('div');
+            empty.className = 'report-product-no-results';
+            empty.textContent = 'Няма намерени модели.';
+            modelSuggestions.appendChild(empty);
+        } else {
+            appendModelSuggestions();
+        }
+
+        modelSuggestions.hidden = false;
+    }
+
+    modelSuggestions.addEventListener('scroll', () => {
+        if (!modelSuggestions.hidden && modelDisplayedCount < modelMatches.length
+                && modelSuggestions.scrollTop + modelSuggestions.clientHeight
+                    >= modelSuggestions.scrollHeight - 45) {
+            appendModelSuggestions();
+        }
+    });
 
     async function loadFilterOptions() {
         const response = await fetch(filterUrl);
@@ -578,6 +654,23 @@ document.addEventListener('DOMContentLoaded', function () {
     modelSelect.addEventListener('change', () => {
         lastClickedSuggestionIndex = -1;
         renderSuggestions();
+    });
+
+    modelSearch.addEventListener('input', () => {
+        modelSelect.value = '';
+        renderModelSuggestions();
+        modelSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    modelSearch.addEventListener('focus', renderModelSuggestions);
+    modelSearch.addEventListener('keydown', event => {
+        if (event.key === 'Escape') modelSuggestions.hidden = true;
+    });
+
+    document.addEventListener('click', event => {
+        if (!event.target.closest('#reportProductFilterSection .report-product-picker')) {
+            modelSuggestions.hidden = true;
+        }
     });
     search.addEventListener('input', () => {
         lastClickedSuggestionIndex = -1;
