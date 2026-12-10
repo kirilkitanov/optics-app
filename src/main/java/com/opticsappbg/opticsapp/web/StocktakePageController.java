@@ -3,7 +3,6 @@ package com.opticsappbg.opticsapp.web;
 import com.opticsappbg.opticsapp.stocktake.service.ExcelStocktakeExportService;
 import com.opticsappbg.opticsapp.stocktake.service.StocktakeService;
 import com.opticsappbg.opticsapp.user.model.User;
-import com.opticsappbg.opticsapp.user.model.UserRole;
 import com.opticsappbg.opticsapp.user.service.UserService;
 import com.opticsappbg.opticsapp.web.dto.StocktakeImportPreviewDto;
 import jakarta.servlet.http.HttpSession;
@@ -68,8 +67,7 @@ public class StocktakePageController {
         User currentUser = userService.getCurrentUser(authentication);
         model.addAttribute(
                 "canViewPurchasePrice",
-                currentUser.getRole() == UserRole.ADMIN
-                        || currentUser.getRole() == UserRole.OWNER
+                userService.canViewPurchasePrice(currentUser.getRole())
         );
 
         model.addAttribute(
@@ -89,8 +87,7 @@ public class StocktakePageController {
 
         User currentUser = userService.getCurrentUser(authentication);
         boolean canViewPurchasePrice =
-                currentUser.getRole() == UserRole.ADMIN
-                        || currentUser.getRole() == UserRole.OWNER;
+                userService.canViewPurchasePrice(currentUser.getRole());
 
         byte[] file = excelStocktakeExportService.exportExcel(id, canViewPurchasePrice);
 

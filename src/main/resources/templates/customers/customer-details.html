@@ -49,6 +49,21 @@
                     <strong>Имейл:</strong>
                     <span th:text="${customer.email}"></span>
                 </p>
+
+                <p th:if="${customer.eik != null and !customer.eik.isBlank()}">
+                    <strong>ЕИК:</strong>
+                    <span th:text="${customer.eik}"></span>
+                </p>
+
+                <p th:if="${customer.vat != null and !customer.vat.isBlank()}">
+                    <strong>ДДС номер:</strong>
+                    <span th:text="${customer.vat}"></span>
+                </p>
+
+                <p th:if="${customer.mol != null and !customer.mol.isBlank()}">
+                    <strong>МОЛ:</strong>
+                    <span th:text="${customer.mol}"></span>
+                </p>
             </div>
 
             <div class="table-container">

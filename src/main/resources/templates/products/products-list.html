@@ -582,6 +582,7 @@
         const params = new URLSearchParams(getProductFilters());
         params.set('offset', String(reset ? 0 : products.length));
         params.set('limit', String(PAGE_SIZE));
+        params.set('quickSearch', 'true');
 
         isLoadingProducts = true;
 

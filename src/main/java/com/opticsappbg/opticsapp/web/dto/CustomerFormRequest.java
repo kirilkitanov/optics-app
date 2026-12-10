@@ -8,5 +8,8 @@ public class CustomerFormRequest {
     private String phone;
     private String city;
     private String email;
+    private String eik;
+    private String vat;
+    private String mol;
     private String note;
 }

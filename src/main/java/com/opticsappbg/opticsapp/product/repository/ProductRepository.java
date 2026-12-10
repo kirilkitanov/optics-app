@@ -215,32 +215,73 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 OR (:stockFilter = 'zero-stock' AND (p.quantity IS NULL OR p.quantity = 0))
                 OR (:stockFilter = 'negative-stock' AND p.quantity < 0))
               AND (
-                p.sph = :numericValue OR p.cyl = :numericValue
-                OR p.add_power = :numericValue OR p.prism = :numericValue
-                OR lower(
-                    coalesce(p.category, '') || ' ' ||
-                    CASE p.category
-                      WHEN 'FRAME' THEN 'Рамки'
-                      WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
-                      WHEN 'LENS' THEN 'Стъкла'
-                      WHEN 'CONTACT_LENS' THEN 'Контактни лещи'
-                      WHEN 'ACCESSORY' THEN 'Аксесоари'
-                      ELSE ''
-                    END || ' ' || coalesce(p.brand, '') || ' ' ||
-                    coalesce(p.model, '') || ' ' || coalesce(p.barcode, '') || ' ' ||
-                    coalesce(p.size_or_diameter, '')
-                ) LIKE '%' || lower(:searchText) || '%'
-              )
+                (p.category IN ('LENS', 'CONTACT_LENS') AND (
+                    p.sph = :numericValue OR p.cyl = :numericValue
+                    OR p.add_power = :numericValue OR p.prism = :numericValue
+                )))
             ORDER BY p.brand COLLATE NOCASE, p.model COLLATE NOCASE, p.id
             LIMIT :limit OFFSET :offset
             """, nativeQuery = true)
     List<Product> findProductsByExactNumericLensValue(
             @Param("stockFilter") String stockFilter,
             @Param("numericValue") BigDecimal numericValue,
-            @Param("searchText") String searchText,
             @Param("limit") int limit,
             @Param("offset") int offset
     );
+
+    @Query(value = """
+            SELECT p.* FROM products p
+            WHERE p.category IN ('LENS', 'CONTACT_LENS')
+              AND p.sph = 0.00
+              AND COALESCE(p.cyl, 0) = 0.00
+              AND COALESCE(p.add_power, 0) = 0.00
+              AND COALESCE(p.prism, 0) = 0.00
+              AND (:stockFilter = 'all'
+                OR (:stockFilter = 'non-zero' AND p.quantity <> 0)
+                OR (:stockFilter = 'in-stock' AND p.quantity > 0)
+                OR (:stockFilter = 'zero-stock' AND (p.quantity IS NULL OR p.quantity = 0))
+                OR (:stockFilter = 'negative-stock' AND p.quantity < 0))
+            ORDER BY p.brand COLLATE NOCASE, p.model COLLATE NOCASE, p.id
+            LIMIT :limit OFFSET :offset
+            """, nativeQuery = true)
+    List<Product> findPlanZeroSphereProducts(
+            @Param("stockFilter") String stockFilter,
+            @Param("limit") int limit,
+            @Param("offset") int offset
+    );
+
+    @Query(value = """
+            SELECT COUNT(*) FROM products p
+            WHERE p.category IN ('LENS', 'CONTACT_LENS')
+              AND p.sph = 0.00
+              AND COALESCE(p.cyl, 0) = 0.00
+              AND COALESCE(p.add_power, 0) = 0.00
+              AND COALESCE(p.prism, 0) = 0.00
+              AND (:stockFilter = 'all'
+                OR (:stockFilter = 'non-zero' AND p.quantity <> 0)
+                OR (:stockFilter = 'in-stock' AND p.quantity > 0)
+                OR (:stockFilter = 'zero-stock' AND (p.quantity IS NULL OR p.quantity = 0))
+                OR (:stockFilter = 'negative-stock' AND p.quantity < 0))
+            """, nativeQuery = true)
+    long countPlanZeroSphereProducts(@Param("stockFilter") String stockFilter);
+
+    @Query(value = """
+            SELECT
+              SUM(CASE WHEN p.quantity > 0 THEN 1 ELSE 0 END),
+              SUM(CASE WHEN p.quantity < 0 THEN 1 ELSE 0 END)
+            FROM products p
+            WHERE p.category IN ('LENS', 'CONTACT_LENS')
+              AND p.sph = 0.00
+              AND COALESCE(p.cyl, 0) = 0.00
+              AND COALESCE(p.add_power, 0) = 0.00
+              AND COALESCE(p.prism, 0) = 0.00
+              AND (:stockFilter = 'all'
+                OR (:stockFilter = 'non-zero' AND p.quantity <> 0)
+                OR (:stockFilter = 'in-stock' AND p.quantity > 0)
+                OR (:stockFilter = 'zero-stock' AND (p.quantity IS NULL OR p.quantity = 0))
+                OR (:stockFilter = 'negative-stock' AND p.quantity < 0))
+            """, nativeQuery = true)
+    List<Object[]> countPlanZeroSphereStockGroups(@Param("stockFilter") String stockFilter);
 
     @Query(value = """
             SELECT COUNT(*) FROM products p
@@ -251,27 +292,14 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 OR (:stockFilter = 'zero-stock' AND (p.quantity IS NULL OR p.quantity = 0))
                 OR (:stockFilter = 'negative-stock' AND p.quantity < 0))
               AND (
-                p.sph = :numericValue OR p.cyl = :numericValue
-                OR p.add_power = :numericValue OR p.prism = :numericValue
-                OR lower(
-                    coalesce(p.category, '') || ' ' ||
-                    CASE p.category
-                      WHEN 'FRAME' THEN 'Рамки'
-                      WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
-                      WHEN 'LENS' THEN 'Стъкла'
-                      WHEN 'CONTACT_LENS' THEN 'Контактни лещи'
-                      WHEN 'ACCESSORY' THEN 'Аксесоари'
-                      ELSE ''
-                    END || ' ' || coalesce(p.brand, '') || ' ' ||
-                    coalesce(p.model, '') || ' ' || coalesce(p.barcode, '') || ' ' ||
-                    coalesce(p.size_or_diameter, '')
-                ) LIKE '%' || lower(:searchText) || '%'
-              )
+                (p.category IN ('LENS', 'CONTACT_LENS') AND (
+                    p.sph = :numericValue OR p.cyl = :numericValue
+                    OR p.add_power = :numericValue OR p.prism = :numericValue
+                )))
             """, nativeQuery = true)
     long countProductsByExactNumericLensValue(
             @Param("stockFilter") String stockFilter,
-            @Param("numericValue") BigDecimal numericValue,
-            @Param("searchText") String searchText
+            @Param("numericValue") BigDecimal numericValue
     );
 
     @Query(value = """
@@ -286,27 +314,14 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                 OR (:stockFilter = 'zero-stock' AND (p.quantity IS NULL OR p.quantity = 0))
                 OR (:stockFilter = 'negative-stock' AND p.quantity < 0))
               AND (
-                p.sph = :numericValue OR p.cyl = :numericValue
-                OR p.add_power = :numericValue OR p.prism = :numericValue
-                OR lower(
-                    coalesce(p.category, '') || ' ' ||
-                    CASE p.category
-                      WHEN 'FRAME' THEN 'Рамки'
-                      WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
-                      WHEN 'LENS' THEN 'Стъкла'
-                      WHEN 'CONTACT_LENS' THEN 'Контактни лещи'
-                      WHEN 'ACCESSORY' THEN 'Аксесоари'
-                      ELSE ''
-                    END || ' ' || coalesce(p.brand, '') || ' ' ||
-                    coalesce(p.model, '') || ' ' || coalesce(p.barcode, '') || ' ' ||
-                    coalesce(p.size_or_diameter, '')
-                ) LIKE '%' || lower(:searchText) || '%'
-              )
+                (p.category IN ('LENS', 'CONTACT_LENS') AND (
+                    p.sph = :numericValue OR p.cyl = :numericValue
+                    OR p.add_power = :numericValue OR p.prism = :numericValue
+                )))
             """, nativeQuery = true)
     List<Object[]> countStockGroupsByExactNumericLensValue(
             @Param("stockFilter") String stockFilter,
-            @Param("numericValue") BigDecimal numericValue,
-            @Param("searchText") String searchText
+            @Param("numericValue") BigDecimal numericValue
     );
 
     @Query(value = """
@@ -392,6 +407,149 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("search") String search
     );
 
+
+    @Query(value = """
+            SELECT p.* FROM products p
+            WHERE
+              (:stockFilter = 'all'
+                OR (:stockFilter = 'non-zero' AND p.quantity <> 0)
+                OR (:stockFilter = 'in-stock' AND p.quantity > 0)
+                OR (:stockFilter = 'zero-stock' AND (p.quantity IS NULL OR p.quantity = 0))
+                OR (:stockFilter = 'negative-stock' AND p.quantity < 0))
+              AND (:category = '' OR p.category = :category)
+              AND (:brand = '' OR p.brand = :brand)
+              AND (:model = '' OR lower(coalesce(p.model, '')) LIKE '%' || lower(:model) || '%')
+              AND (:sph IS NULL OR p.sph = :sph)
+              AND (:cyl IS NULL OR p.cyl = :cyl)
+              AND (:addPower IS NULL OR p.add_power = :addPower)
+              AND (
+                (:planSearch = true AND p.category IN ('LENS', 'CONTACT_LENS')
+              AND p.sph = 0.00
+              AND COALESCE(p.cyl, 0) = 0.00
+              AND COALESCE(p.add_power, 0) = 0.00
+              AND COALESCE(p.prism, 0) = 0.00)
+                OR
+                (:planSearch = false AND :numericValue IS NULL AND lower(
+                    coalesce(p.category, '') || ' ' ||
+                    CASE p.category
+                      WHEN 'FRAME' THEN 'Рамки'
+                      WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
+                      WHEN 'LENS' THEN 'Стъкла'
+                      WHEN 'CONTACT_LENS' THEN 'Контактни лещи'
+                      WHEN 'ACCESSORY' THEN 'Аксесоари'
+                      ELSE ''
+                    END || ' ' || coalesce(p.brand, '') || ' ' || coalesce(p.model, '') || ' ' ||
+                    coalesce(p.barcode, '') || ' ' || coalesce(p.size_or_diameter, '') || ' ' ||
+                    printf('%.2f', p.sph) || ' ' || printf('%.2f', p.cyl) || ' ' ||
+                    printf('%.2f', p.add_power) || ' ' || printf('%.2f', p.prism)
+                ) LIKE '%' || lower(:searchText) || '%')
+                OR
+                (:planSearch = false AND :numericValue IS NOT NULL AND (
+                    (p.category IN ('LENS', 'CONTACT_LENS') AND (
+                        p.sph = :numericValue OR p.cyl = :numericValue
+                        OR p.add_power = :numericValue OR p.prism = :numericValue
+                    ))
+                    OR lower(
+                        coalesce(p.category, '') || ' ' ||
+                        CASE p.category
+                          WHEN 'FRAME' THEN 'Рамки'
+                          WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
+                          WHEN 'LENS' THEN 'Стъкла'
+                          WHEN 'CONTACT_LENS' THEN 'Контактни лещи'
+                          WHEN 'ACCESSORY' THEN 'Аксесоари'
+                          ELSE ''
+                        END || ' ' || coalesce(p.brand, '') || ' ' || coalesce(p.model, '') || ' ' ||
+                        coalesce(p.barcode, '') || ' ' || coalesce(p.size_or_diameter, '')
+                    ) LIKE '%' || lower(:searchText) || '%'
+                ))
+              )
+            ORDER BY p.brand COLLATE NOCASE, p.model COLLATE NOCASE, p.sph, p.cyl, p.id
+            LIMIT :limit OFFSET :offset
+            """, nativeQuery = true)
+    List<Product> findProductsForQuickSearch(
+            @Param("stockFilter") String stockFilter,
+            @Param("category") String category,
+            @Param("brand") String brand,
+            @Param("model") String model,
+            @Param("sph") BigDecimal sph,
+            @Param("cyl") BigDecimal cyl,
+            @Param("addPower") BigDecimal addPower,
+            @Param("searchText") String searchText,
+            @Param("numericValue") BigDecimal numericValue,
+            @Param("planSearch") boolean planSearch,
+            @Param("limit") int limit,
+            @Param("offset") int offset
+    );
+
+    @Query(value = """
+            SELECT COUNT(*) FROM products p
+            WHERE
+              (:stockFilter = 'all'
+                OR (:stockFilter = 'non-zero' AND p.quantity <> 0)
+                OR (:stockFilter = 'in-stock' AND p.quantity > 0)
+                OR (:stockFilter = 'zero-stock' AND (p.quantity IS NULL OR p.quantity = 0))
+                OR (:stockFilter = 'negative-stock' AND p.quantity < 0))
+              AND (:category = '' OR p.category = :category)
+              AND (:brand = '' OR p.brand = :brand)
+              AND (:model = '' OR lower(coalesce(p.model, '')) LIKE '%' || lower(:model) || '%')
+              AND (:sph IS NULL OR p.sph = :sph)
+              AND (:cyl IS NULL OR p.cyl = :cyl)
+              AND (:addPower IS NULL OR p.add_power = :addPower)
+              AND (
+                (:planSearch = true AND p.category IN ('LENS', 'CONTACT_LENS')
+              AND p.sph = 0.00
+              AND COALESCE(p.cyl, 0) = 0.00
+              AND COALESCE(p.add_power, 0) = 0.00
+              AND COALESCE(p.prism, 0) = 0.00)
+                OR
+                (:planSearch = false AND :numericValue IS NULL AND lower(
+                    coalesce(p.category, '') || ' ' ||
+                    CASE p.category
+                      WHEN 'FRAME' THEN 'Рамки'
+                      WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
+                      WHEN 'LENS' THEN 'Стъкла'
+                      WHEN 'CONTACT_LENS' THEN 'Контактни лещи'
+                      WHEN 'ACCESSORY' THEN 'Аксесоари'
+                      ELSE ''
+                    END || ' ' || coalesce(p.brand, '') || ' ' || coalesce(p.model, '') || ' ' ||
+                    coalesce(p.barcode, '') || ' ' || coalesce(p.size_or_diameter, '') || ' ' ||
+                    printf('%.2f', p.sph) || ' ' || printf('%.2f', p.cyl) || ' ' ||
+                    printf('%.2f', p.add_power) || ' ' || printf('%.2f', p.prism)
+                ) LIKE '%' || lower(:searchText) || '%')
+                OR
+                (:planSearch = false AND :numericValue IS NOT NULL AND (
+                    (p.category IN ('LENS', 'CONTACT_LENS') AND (
+                        p.sph = :numericValue OR p.cyl = :numericValue
+                        OR p.add_power = :numericValue OR p.prism = :numericValue
+                    ))
+                    OR lower(
+                        coalesce(p.category, '') || ' ' ||
+                        CASE p.category
+                          WHEN 'FRAME' THEN 'Рамки'
+                          WHEN 'SUNGLASSES' THEN 'Слънчеви очила'
+                          WHEN 'LENS' THEN 'Стъкла'
+                          WHEN 'CONTACT_LENS' THEN 'Контактни лещи'
+                          WHEN 'ACCESSORY' THEN 'Аксесоари'
+                          ELSE ''
+                        END || ' ' || coalesce(p.brand, '') || ' ' || coalesce(p.model, '') || ' ' ||
+                        coalesce(p.barcode, '') || ' ' || coalesce(p.size_or_diameter, '')
+                    ) LIKE '%' || lower(:searchText) || '%'
+                ))
+              )
+            """, nativeQuery = true)
+    long countProductsForQuickSearch(
+            @Param("stockFilter") String stockFilter,
+            @Param("category") String category,
+            @Param("brand") String brand,
+            @Param("model") String model,
+            @Param("sph") BigDecimal sph,
+            @Param("cyl") BigDecimal cyl,
+            @Param("addPower") BigDecimal addPower,
+            @Param("searchText") String searchText,
+            @Param("numericValue") BigDecimal numericValue,
+            @Param("planSearch") boolean planSearch
+    );
+
     @Query("SELECT DISTINCT p.category, p.brand, p.model FROM Product p ORDER BY p.category, p.brand, p.model")
     List<Object[]> findDistinctReportProductFilters();
 
@@ -401,33 +559,32 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
               AND (:brand = '' OR p.brand = :brand)
               AND (:model = '' OR p.model = :model)
               AND (
-                    (:numericValue IS NULL AND
-                        lower(coalesce(p.brand, '') || ' ' || coalesce(p.model, '') || ' ' ||
-                            's' || printf('%.2f', p.sph) || ' ' ||
-                            'c' || printf('%.2f', p.cyl) || ' ' ||
-                            'a' || printf('%.2f', p.add_power) || ' ' ||
-                            'p' || printf('%.2f', p.prism) || ' ' ||
-                            coalesce(p.size_or_diameter, '') || ' ' || coalesce(p.barcode, ''))
-                            LIKE '%' || lower(:query) || '%')
-                    OR
-                    (:numericValue IS NOT NULL AND (
-                        p.sph = :numericValue OR p.cyl = :numericValue
-                        OR p.add_power = :numericValue OR p.prism = :numericValue
-                        OR lower(coalesce(p.brand, '') || ' ' || coalesce(p.model, '') || ' ' ||
-                            coalesce(p.size_or_diameter, '') || ' ' || coalesce(p.barcode, ''))
-                            LIKE '%' || lower(:query) || '%'
-                    ))
+                (:planSearch = true
+                  AND p.category IN ('LENS', 'CONTACT_LENS')
+                  AND p.sph = 0.00
+                  AND COALESCE(p.cyl, 0) = 0.00
+                  AND COALESCE(p.add_power, 0) = 0.00
+                  AND COALESCE(p.prism, 0) = 0.00)
+                OR
+                (:planSearch = false AND lower(
+                    coalesce(p.brand, '') || ' ' || coalesce(p.model, '') || ' ' ||
+                    's' || printf('%.2f', p.sph) || ' ' ||
+                    'c' || printf('%.2f', p.cyl) || ' ' ||
+                    'a' || printf('%.2f', p.add_power) || ' ' ||
+                    'p' || printf('%.2f', p.prism) || ' ' ||
+                    coalesce(p.size_or_diameter, '') || ' ' || coalesce(p.barcode, '')
+                ) LIKE '%' || lower(:query) || '%')
               )
             ORDER BY p.brand COLLATE NOCASE, p.model COLLATE NOCASE, p.sph, p.cyl, p.id
             LIMIT 40 OFFSET :offset
             """, nativeQuery = true)
     List<Product> searchReportProducts(
             @Param("query") String query,
-            @Param("numericValue") java.math.BigDecimal numericValue,
             @Param("categoryCsv") String categoryCsv,
             @Param("brand") String brand,
             @Param("model") String model,
-            @Param("offset") int offset
+            @Param("offset") int offset,
+            @Param("planSearch") boolean planSearch
     );
 }
 

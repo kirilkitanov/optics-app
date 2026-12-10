@@ -53,33 +53,25 @@ public class StocktakeController {
             @RequestParam(defaultValue = "0") int page,
             Authentication authentication) {
 
-        page = Math.max(page, 0);
-
         ProductListFilterRequest filter = new ProductListFilterRequest(
                 stockFilter, search, category, brand, model, sph, cyl, addPower
         );
 
-        int pageSize = 100;
-        long total = productService.countProductsForList(filter);
-        int lastPage = total == 0 ? 0 : (int) Math.min((total - 1) / pageSize, Integer.MAX_VALUE / pageSize);
-        page = Math.min(page, lastPage);
+        ProductService.StocktakeProductSearchResult searchResult =
+                productService.searchProductsForStocktake(filter, page);
 
         User currentUser = userService.getCurrentUser(authentication);
-        boolean canViewPurchasePrice =
-                currentUser.getRole() == com.opticsappbg.opticsapp.user.model.UserRole.ADMIN
-                        || currentUser.getRole() == com.opticsappbg.opticsapp.user.model.UserRole.OWNER;
+        boolean canViewPurchasePrice = userService.canViewPurchasePrice(currentUser.getRole());
 
-        List<ProductListItemDto> products = productService.getProductsForList(
-                        filter, page * pageSize, pageSize
-                ).stream()
+        List<ProductListItemDto> products = searchResult.products().stream()
                 .map(product -> ProductListItemDto.from(product, canViewPurchasePrice))
                 .toList();
 
         return ResponseEntity.ok(Map.of(
                 "products", products,
-                "total", total,
-                "page", page,
-                "pageSize", pageSize
+                "total", searchResult.total(),
+                "page", searchResult.page(),
+                "pageSize", searchResult.pageSize()
         ));
     }
 
@@ -186,13 +178,7 @@ public class StocktakeController {
         }
 
         try {
-            if (!id.equals(preview.stocktakeId())) {
-                throw new IllegalArgumentException(
-                        "Данните за импорта не съответстват на ревизията."
-                );
-            }
-
-            excelStocktakeImportService.applyImport(preview);
+            excelStocktakeImportService.applyImport(id, preview);
 
             session.removeAttribute(sessionKey);
 

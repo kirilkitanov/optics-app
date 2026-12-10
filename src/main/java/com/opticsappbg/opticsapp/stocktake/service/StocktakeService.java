@@ -38,7 +38,9 @@ public class StocktakeService {
             );
         }
 
-        List<Product> products = productService.getAllFilteredProducts(filter);
+        List<Product> products = filter.search() != null && !filter.search().isBlank()
+                ? productService.getAllFilteredQuickSearchProducts(filter)
+                : productService.getAllFilteredProducts(filter);
 
         if (products.isEmpty()) {
             throw new IllegalArgumentException(

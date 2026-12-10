@@ -17,7 +17,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 @Service
 @RequiredArgsConstructor
@@ -68,6 +70,24 @@ public class ActivityLogService {
     @Transactional
     public void cleanupOldLogs() {
         activityLogRepository.deleteOlderThanLatest500();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ActivityLog> findLogs(
+            Long userId,
+            LocalDate dateFrom,
+            LocalDate dateTo,
+            ActivityAction action,
+            String entityType
+    ) {
+        LocalDateTime dateTimeFrom = dateFrom == null
+                ? null
+                : dateFrom.atStartOfDay();
+        LocalDateTime dateTimeTo = dateTo == null
+                ? null
+                : dateTo.atTime(LocalTime.MAX);
+
+        return findLogs(userId, dateTimeFrom, dateTimeTo, action, entityType);
     }
 
     @Transactional(readOnly = true)

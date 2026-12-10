@@ -538,6 +538,31 @@ public class ProductService {
                 .orElseThrow(() -> new IllegalArgumentException("Невалидна категория."));
     }
 
+    public boolean isPlanQuickSearch(String search) {
+        return search != null && search.trim().equalsIgnoreCase("plan");
+    }
+
+    public List<Product> getProductsForPlanQuickSearch(
+            ProductListFilterRequest filter, int offset, int limit) {
+        ListFilterValues values = toListFilterValues(filter);
+        return productRepository.findPlanZeroSphereProducts(values.stockFilter(), limit, offset);
+    }
+
+    public long countProductsForPlanQuickSearch(ProductListFilterRequest filter) {
+        ListFilterValues values = toListFilterValues(filter);
+        return productRepository.countPlanZeroSphereProducts(values.stockFilter());
+    }
+
+    public long[] countStockGroupsForPlanQuickSearch(ProductListFilterRequest filter) {
+        ListFilterValues values = toListFilterValues(filter);
+        List<Object[]> rows = productRepository.countPlanZeroSphereStockGroups(values.stockFilter());
+        if (rows == null || rows.isEmpty() || rows.get(0) == null) return new long[]{0, 0};
+        Object[] result = rows.get(0);
+        return new long[]{
+                result.length > 0 && result[0] != null ? ((Number) result[0]).longValue() : 0,
+                result.length > 1 && result[1] != null ? ((Number) result[1]).longValue() : 0
+        };
+    }
     public boolean isExactNumericSearch(String search) {
         return search != null && search.trim().matches("-?\\d+[.,]\\d{2}");
     }
@@ -554,25 +579,129 @@ public class ProductService {
         ListFilterValues values = toListFilterValues(filter);
         return productRepository.findProductsByExactNumericLensValue(
                 values.stockFilter(), toExactNumericSearchValue(values.search()),
-                values.search(), limit, offset);
+                limit, offset);
     }
 
     public long countProductsForNumericQuickSearch(ProductListFilterRequest filter) {
         ListFilterValues values = toListFilterValues(filter);
         return productRepository.countProductsByExactNumericLensValue(
-                values.stockFilter(), toExactNumericSearchValue(values.search()), values.search());
+                values.stockFilter(), toExactNumericSearchValue(values.search()));
     }
 
     public long[] countStockGroupsForNumericQuickSearch(ProductListFilterRequest filter) {
         ListFilterValues values = toListFilterValues(filter);
         List<Object[]> rows = productRepository.countStockGroupsByExactNumericLensValue(
-                values.stockFilter(), toExactNumericSearchValue(values.search()), values.search());
+                values.stockFilter(), toExactNumericSearchValue(values.search()));
         if (rows == null || rows.isEmpty() || rows.get(0) == null) return new long[]{0, 0};
         Object[] result = rows.get(0);
         return new long[]{
                 result.length > 0 && result[0] != null ? ((Number) result[0]).longValue() : 0,
                 result.length > 1 && result[1] != null ? ((Number) result[1]).longValue() : 0
         };
+    }
+
+    public List<Product> getProductsForQuickSearch(
+            ProductListFilterRequest filter, int offset, int limit) {
+        ListFilterValues values = toListFilterValues(filter);
+        boolean planSearch = isPlanQuickSearch(values.search());
+        BigDecimal numericValue = !planSearch && isExactNumericSearch(values.search())
+                ? toExactNumericSearchValue(values.search())
+                : null;
+        return productRepository.findProductsForQuickSearch(
+                values.stockFilter(), values.category(), values.brand(), values.model(),
+                values.sph(), values.cyl(), values.addPower(), values.search(),
+                numericValue, planSearch, limit, offset);
+    }
+
+    public long countProductsForQuickSearch(ProductListFilterRequest filter) {
+        ListFilterValues values = toListFilterValues(filter);
+        boolean planSearch = isPlanQuickSearch(values.search());
+        BigDecimal numericValue = !planSearch && isExactNumericSearch(values.search())
+                ? toExactNumericSearchValue(values.search())
+                : null;
+        return productRepository.countProductsForQuickSearch(
+                values.stockFilter(), values.category(), values.brand(), values.model(),
+                values.sph(), values.cyl(), values.addPower(), values.search(),
+                numericValue, planSearch);
+    }
+
+    public StocktakeProductSearchResult searchProductsForStocktake(
+            ProductListFilterRequest filter,
+            int requestedPage) {
+
+        int pageSize = 100;
+        boolean quickSearch = filter.search() != null && !filter.search().isBlank();
+        long total = quickSearch
+                ? countProductsForQuickSearch(filter)
+                : countProductsForList(filter);
+
+        int lastPage = total == 0
+                ? 0
+                : (int) Math.min((total - 1) / pageSize, Integer.MAX_VALUE / pageSize);
+        int page = Math.min(Math.max(requestedPage, 0), lastPage);
+        int offset = page * pageSize;
+
+        List<Product> products = quickSearch
+                ? getProductsForQuickSearch(filter, offset, pageSize)
+                : getProductsForList(filter, offset, pageSize);
+
+        return new StocktakeProductSearchResult(products, total, page, pageSize);
+    }
+
+    public record StocktakeProductSearchResult(
+            List<Product> products,
+            long total,
+            int page,
+            int pageSize) {
+    }
+
+    public ProductListSearchResult getProductListSearchResult(
+            ProductListFilterRequest filter,
+            int offset,
+            int limit,
+            boolean quickSearch) {
+
+        int safeOffset = Math.max(0, offset);
+        int safeLimit = Math.max(1, Math.min(limit, 500));
+
+        boolean planQuickSearch = quickSearch && isPlanQuickSearch(filter.search());
+        boolean exactNumericQuickSearch = quickSearch
+                && !planQuickSearch
+                && isExactNumericSearch(filter.search());
+
+        List<Product> products;
+        long total;
+        long[] stockCounts;
+
+        if (planQuickSearch) {
+            products = getProductsForPlanQuickSearch(filter, safeOffset, safeLimit);
+            total = countProductsForPlanQuickSearch(filter);
+            stockCounts = countStockGroupsForPlanQuickSearch(filter);
+        } else if (exactNumericQuickSearch) {
+            products = getProductsForNumericQuickSearch(filter, safeOffset, safeLimit);
+            total = countProductsForNumericQuickSearch(filter);
+            stockCounts = countStockGroupsForNumericQuickSearch(filter);
+        } else {
+            products = getProductsForList(filter, safeOffset, safeLimit);
+            total = countProductsForList(filter);
+            stockCounts = countStockGroupsForList(filter);
+        }
+
+        return new ProductListSearchResult(
+                products,
+                total,
+                stockCounts[0],
+                stockCounts[1],
+                safeOffset + products.size() < total
+        );
+    }
+
+    public record ProductListSearchResult(
+            List<Product> products,
+            long total,
+            long inStockCount,
+            long outOfStockCount,
+            boolean hasMore) {
     }
 
     public List<Product> getProductsForList(
@@ -584,6 +713,10 @@ public class ProductService {
 
     public List<Product> getAllFilteredProducts(ProductListFilterRequest filter) {
         return queryProductsForList(filter, 0, Integer.MAX_VALUE);
+    }
+
+    public List<Product> getAllFilteredQuickSearchProducts(ProductListFilterRequest filter) {
+        return getProductsForQuickSearch(filter, 0, Integer.MAX_VALUE);
     }
 
     public long countProductsForList(ProductListFilterRequest filter) {
@@ -1569,5 +1702,4 @@ public class ProductService {
 
         return first.compareTo(second) == 0;
     }
-
 }

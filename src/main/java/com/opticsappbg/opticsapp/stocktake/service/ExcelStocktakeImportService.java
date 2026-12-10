@@ -231,10 +231,24 @@ public class ExcelStocktakeImportService {
 
     @Transactional
     public void applyImport(StocktakeImportPreviewDto preview) {
+        if (preview == null || preview.stocktakeId() == null) {
+            throw new IllegalArgumentException("Липсват данни за импорта.");
+        }
+        applyImport(preview.stocktakeId(), preview);
+    }
+
+    @Transactional
+    public void applyImport(Long stocktakeId, StocktakeImportPreviewDto preview) {
 
         if (preview == null || preview.stocktakeId() == null) {
             throw new IllegalArgumentException(
                     "Липсват данни за импорта."
+            );
+        }
+
+        if (!stocktakeId.equals(preview.stocktakeId())) {
+            throw new IllegalArgumentException(
+                    "Данните за импорта не съответстват на ревизията."
             );
         }
 
@@ -249,8 +263,6 @@ public class ExcelStocktakeImportService {
                     "Няма валидни редове за импорт."
             );
         }
-
-        Long stocktakeId = preview.stocktakeId();
 
         Stocktake stocktake = stocktakeRepository.findById(stocktakeId)
                 .orElseThrow(() -> new IllegalArgumentException(

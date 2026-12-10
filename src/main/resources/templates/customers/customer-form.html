@@ -16,7 +16,7 @@
 
         <div th:replace="~{sidebar :: sidebar-fragment}"></div>
 
-        <section class="content new-order-page product-form-page">
+        <section class="content new-order-page supplier-form-page">
 
             <div class="content-header">
                 <h1 class="page-title-blue"
@@ -38,7 +38,7 @@
                         <div class="item-fields">
 
                             <div class="item-field">
-                                <label for="fullName">Име и фамилия</label>
+                                <label for="fullName">Име / Фирма</label>
                                 <input id="fullName"
                                        type="text"
                                        th:field="*{fullName}"
@@ -71,14 +71,37 @@
                                        class="status-select">
                             </div>
 
-                            <div class="item-field customer-note-field">
+                            <div class="item-field">
+                                <label for="eik">ЕИК</label>
+                                <input id="eik"
+                                       type="text"
+                                       th:field="*{eik}"
+                                       class="status-select">
+                            </div>
+
+                            <div class="item-field">
+                                <label for="vat">ДДС номер</label>
+                                <input id="vat"
+                                       type="text"
+                                       th:field="*{vat}"
+                                       class="status-select">
+                            </div>
+
+                            <div class="item-field">
+                                <label for="mol">МОЛ</label>
+                                <input id="mol"
+                                       type="text"
+                                       th:field="*{mol}"
+                                       class="status-select">
+                            </div>
+
+                            <div class="item-field">
                                 <label for="note">Бележка</label>
                                 <textarea id="note"
                                           th:field="*{note}"
                                           class="status-select"
                                           maxlength="500"
-                                          rows="2"
-                                          placeholder="Допълнителна информация..."></textarea>
+                                          rows="2"></textarea>
                             </div>
                         </div>
                     </div>

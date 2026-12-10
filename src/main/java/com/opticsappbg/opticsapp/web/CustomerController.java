@@ -80,6 +80,9 @@ public class CustomerController {
         form.setPhone(customer.getPhone());
         form.setCity(customer.getCity());
         form.setEmail(customer.getEmail());
+        form.setEik(customer.getEik());
+        form.setVat(customer.getVat());
+        form.setMol(customer.getMol());
         form.setNote(customer.getNote());
 
         model.addAttribute("customerForm", form);
@@ -127,17 +130,11 @@ public class CustomerController {
                 customerService.getCustomerOrderSummaries(id);
         model.addAttribute("orderSummaries", orderSummaries);
 
-        java.util.Map<Long, java.util.List<com.opticsappbg.opticsapp.customer.model.CustomerPayment>>
-                paymentsByOrder = new java.util.HashMap<>();
+        List<Long> orderIds = orderSummaries.stream()
+                .map(summary -> summary.getOrder().getId())
+                .toList();
 
-        for (CustomerOrderSummaryDto summary : orderSummaries) {
-            Long orderId = summary.getOrder().getId();
-
-            paymentsByOrder.put(
-                    orderId,
-                    customerPaymentService.getPaymentsForOrder(orderId)
-            );
-        }
+        var paymentsByOrder = customerPaymentService.getPaymentsForOrders(orderIds);
 
         model.addAttribute("paymentsByOrder", paymentsByOrder);
 

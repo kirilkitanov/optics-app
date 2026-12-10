@@ -5,13 +5,19 @@ import com.opticsappbg.opticsapp.delivery.model.DeliveryDraftItem;
 import com.opticsappbg.opticsapp.delivery.repository.DeliveryDraftRepository;
 import com.opticsappbg.opticsapp.web.dto.CreateDeliveryItemRequest;
 import com.opticsappbg.opticsapp.web.dto.CreateDeliveryRequest;
+import com.opticsappbg.opticsapp.product.model.ProductCategory;
+import java.math.BigDecimal;
 import com.opticsappbg.opticsapp.web.dto.DeliveryImportPreview;
 import com.opticsappbg.opticsapp.web.dto.DeliveryImportPreviewItem;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -23,6 +29,7 @@ import java.util.UUID;
 public class DeliveryDraftService {
 
     private final DeliveryDraftRepository draftRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     @Transactional
     public DeliveryDraft createFromPreview(
@@ -58,8 +65,33 @@ public class DeliveryDraftService {
             items.add(toDraftItem(request, lineNumber++));
         }
 
-        draft.replaceItems(items);
-        return draftRepository.save(draft);
+        persistItemsInBatch(draft, items);
+        return draft;
+    }
+
+    public CreateDeliveryRequest createNewDeliveryRequest() {
+        CreateDeliveryRequest request = new CreateDeliveryRequest();
+        CreateDeliveryItemRequest initialItem = new CreateDeliveryItemRequest();
+        initialItem.setCategory(ProductCategory.LENS);
+        initialItem.setQuantity(1);
+        initialItem.setSph(BigDecimal.ZERO);
+        initialItem.setCyl(BigDecimal.ZERO);
+        initialItem.setAddPower(BigDecimal.ZERO);
+        initialItem.setPrism(BigDecimal.ZERO);
+        request.setItems(List.of(initialItem));
+        return request;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<DeliveryDraft> findEditableDraft(String draftId, Long ownerUserId) {
+        try {
+            DeliveryDraft draft = getDraft(draftId, ownerUserId);
+            return "EDITING".equals(draft.getStatus())
+                    ? Optional.of(draft)
+                    : Optional.empty();
+        } catch (RuntimeException ignored) {
+            return Optional.empty();
+        }
     }
 
     @Transactional
@@ -79,9 +111,9 @@ public class DeliveryDraftService {
         for (int i = 0; i < request.getItems().size(); i++) {
             items.add(toDraftItem(request.getItems().get(i), i));
         }
-        draft.replaceItems(items);
+        persistItemsInBatch(draft, items);
 
-        return draftRepository.save(draft);
+        return draft;
     }
 
     @Transactional(readOnly = true)
@@ -120,7 +152,7 @@ public class DeliveryDraftService {
         DeliveryDraft draft = getEditableDraft(draftId, ownerUserId);
         copyHeader(header, draft);
         draft.setUpdatedOn(LocalDateTime.now());
-        draftRepository.save(draft);
+        // draft е managed в текущата транзакция; dirty checking записва само заглавните полета.
     }
 
     @Transactional
@@ -131,22 +163,50 @@ public class DeliveryDraftService {
             CreateDeliveryItemRequest request) {
 
         DeliveryDraft draft = getEditableDraft(draftId, ownerUserId);
-        List<DeliveryDraftItem> items = draft.getItems().stream()
-                .sorted(Comparator.comparing(DeliveryDraftItem::getLineNumber))
-                .toList();
+        int itemCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM delivery_draft_items WHERE draft_id = ?",
+                Integer.class,
+                draftId
+        );
 
-        if (lineNumber < 0 || lineNumber > items.size()) {
+        if (lineNumber < 0 || lineNumber > itemCount) {
             throw new IllegalArgumentException("Невалиден номер на ред в доставката.");
         }
 
-        if (lineNumber == items.size()) {
-            draft.addItem(toDraftItem(request, lineNumber));
+        if (lineNumber == itemCount) {
+            insertDraftItem(draftId, toDraftItem(request, lineNumber));
         } else {
-            copyItem(request, items.get(lineNumber));
+            int updated = jdbcTemplate.update("""
+                    UPDATE delivery_draft_items
+                    SET product_id = ?, new_product_key = ?, category = ?, brand = ?,
+                        model = ?, barcode = ?, size_or_diameter = ?, sph = ?, cyl = ?,
+                        add_power = ?, prism = ?, quantity = ?,
+                        purchase_price_at_delivery = ?, retail_price = ?
+                    WHERE draft_id = ? AND line_number = ?
+                    """,
+                    request.getProductId(),
+                    request.getNewProductKey(),
+                    request.getCategory() == null ? null : request.getCategory().name(),
+                    request.getBrand(),
+                    request.getModel(),
+                    request.getBarcode(),
+                    request.getSizeOrDiameter(),
+                    request.getSph(),
+                    request.getCyl(),
+                    request.getAddPower(),
+                    request.getPrism(),
+                    request.getQuantity(),
+                    request.getPurchasePriceAtDelivery(),
+                    request.getRetailPrice(),
+                    draftId,
+                    lineNumber
+            );
+            if (updated != 1) {
+                throw new IllegalArgumentException("Редът не е намерен.");
+            }
         }
 
         draft.setUpdatedOn(LocalDateTime.now());
-        draftRepository.save(draft);
     }
 
     @Transactional
@@ -156,23 +216,35 @@ public class DeliveryDraftService {
             int lineNumber) {
 
         DeliveryDraft draft = getEditableDraft(draftId, ownerUserId);
-        if (draft.getItems().size() <= 1) {
+        int itemCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM delivery_draft_items WHERE draft_id = ?",
+                Integer.class,
+                draftId
+        );
+
+        if (itemCount <= 1) {
             throw new IllegalArgumentException("Доставката трябва да съдържа поне един продукт.");
         }
 
-        DeliveryDraftItem item = draft.getItems().stream()
-                .filter(candidate -> candidate.getLineNumber() == lineNumber)
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Редът не е намерен."));
-
-        draft.getItems().remove(item);
-        draft.getItems().sort(Comparator.comparing(DeliveryDraftItem::getLineNumber));
-        for (int i = 0; i < draft.getItems().size(); i++) {
-            draft.getItems().get(i).setLineNumber(i);
+        int deleted = jdbcTemplate.update(
+                "DELETE FROM delivery_draft_items WHERE draft_id = ? AND line_number = ?",
+                draftId,
+                lineNumber
+        );
+        if (deleted != 1) {
+            throw new IllegalArgumentException("Редът не е намерен.");
         }
 
+        jdbcTemplate.update("""
+                UPDATE delivery_draft_items
+                SET line_number = line_number - 1
+                WHERE draft_id = ? AND line_number > ?
+                """,
+                draftId,
+                lineNumber
+        );
+
         draft.setUpdatedOn(LocalDateTime.now());
-        draftRepository.save(draft);
     }
 
     @Transactional(readOnly = true)
@@ -227,9 +299,7 @@ public class DeliveryDraftService {
             draft.setUpdatedOn(now);
         }
 
-        if (!interrupted.isEmpty()) {
-            draftRepository.saveAll(interrupted);
-        }
+        // Всички намерени чернови са managed; dirty checking записва промените.
         return interrupted.size();
     }
 
@@ -239,7 +309,6 @@ public class DeliveryDraftService {
         draft.setStatus("PROCESSING");
         draft.setLastError(null);
         draft.setUpdatedOn(LocalDateTime.now());
-        draftRepository.save(draft);
     }
 
     @Transactional
@@ -249,7 +318,6 @@ public class DeliveryDraftService {
         draft.setDeliveryId(deliveryId);
         draft.setLastError(null);
         draft.setUpdatedOn(LocalDateTime.now());
-        draftRepository.save(draft);
     }
 
     @Transactional
@@ -259,7 +327,78 @@ public class DeliveryDraftService {
         draft.setLastError(errorMessage == null ? "Неуспешно записване." :
                 errorMessage.substring(0, Math.min(errorMessage.length(), 2000)));
         draft.setUpdatedOn(LocalDateTime.now());
-        draftRepository.save(draft);
+    }
+
+    private void insertDraftItem(String draftId, DeliveryDraftItem item) {
+        jdbcTemplate.update("""
+                INSERT INTO delivery_draft_items (
+                    draft_id, line_number, product_id, new_product_key, category,
+                    brand, model, barcode, size_or_diameter, sph, cyl, add_power,
+                    prism, quantity, purchase_price_at_delivery, retail_price
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                draftId,
+                item.getLineNumber(),
+                item.getProductId(),
+                item.getNewProductKey(),
+                item.getCategory() == null ? null : item.getCategory().name(),
+                item.getBrand(),
+                item.getModel(),
+                item.getBarcode(),
+                item.getSizeOrDiameter(),
+                item.getSph(),
+                item.getCyl(),
+                item.getAddPower(),
+                item.getPrism(),
+                item.getQuantity(),
+                item.getPurchasePriceAtDelivery(),
+                item.getRetailPrice()
+        );
+    }
+
+    private void persistItemsInBatch(DeliveryDraft draft, List<DeliveryDraftItem> items) {
+        draftRepository.saveAndFlush(draft);
+        if (items.isEmpty()) {
+            return;
+        }
+
+        // IDENTITY генерирането пречи на Hibernate JDBC batching.
+        // Вмъкваме редовете директно на пакети, без промяна на схемата.
+        String sql = """
+                INSERT INTO delivery_draft_items (
+                    draft_id, line_number, product_id, new_product_key, category,
+                    brand, model, barcode, size_or_diameter, sph, cyl, add_power,
+                    prism, quantity, purchase_price_at_delivery, retail_price
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+
+        jdbcTemplate.batchUpdate(sql, new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int index) throws SQLException {
+                DeliveryDraftItem item = items.get(index);
+                ps.setString(1, draft.getId());
+                ps.setInt(2, item.getLineNumber());
+                ps.setObject(3, item.getProductId());
+                ps.setString(4, item.getNewProductKey());
+                ps.setString(5, item.getCategory() == null ? null : item.getCategory().name());
+                ps.setString(6, item.getBrand());
+                ps.setString(7, item.getModel());
+                ps.setString(8, item.getBarcode());
+                ps.setString(9, item.getSizeOrDiameter());
+                ps.setBigDecimal(10, item.getSph());
+                ps.setBigDecimal(11, item.getCyl());
+                ps.setBigDecimal(12, item.getAddPower());
+                ps.setBigDecimal(13, item.getPrism());
+                ps.setObject(14, item.getQuantity());
+                ps.setBigDecimal(15, item.getPurchasePriceAtDelivery());
+                ps.setBigDecimal(16, item.getRetailPrice());
+            }
+
+            @Override
+            public int getBatchSize() {
+                return items.size();
+            }
+        });
     }
 
     private DeliveryDraft newDraft(Long ownerUserId, Long deliveryId) {

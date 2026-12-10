@@ -69,6 +69,10 @@ public class UserService implements UserDetailsService, CommandLineRunner {
                                 "Потребителят не е намерен с ID: " + id));
     }
 
+    public boolean canViewPurchasePrice(UserRole role) {
+        return role == UserRole.ADMIN || role == UserRole.OWNER;
+    }
+
     // Текущ потребител
     public User getCurrentUser(Authentication authentication) {
         if (authentication == null ||

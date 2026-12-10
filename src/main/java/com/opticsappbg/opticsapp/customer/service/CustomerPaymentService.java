@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -161,6 +162,26 @@ public class CustomerPaymentService {
     public List<CustomerPayment> getPaymentsForOrder(Long orderId) {
         return customerPaymentRepository
                 .findByOrder_IdOrderByPaymentDateDesc(orderId);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, List<CustomerPayment>> getPaymentsForOrders(List<Long> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            return Map.of();
+        }
+
+        List<CustomerPayment> payments =
+                customerPaymentRepository.findByOrder_IdInOrderByPaymentDateDesc(orderIds);
+        Map<Long, List<CustomerPayment>> paymentsByOrder = new java.util.HashMap<>();
+
+        for (CustomerPayment payment : payments) {
+            paymentsByOrder.computeIfAbsent(
+                    payment.getOrder().getId(),
+                    ignored -> new java.util.ArrayList<>()
+            ).add(payment);
+        }
+
+        return paymentsByOrder;
     }
 
     private void validatePaymentPermission(

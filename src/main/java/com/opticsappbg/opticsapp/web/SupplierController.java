@@ -3,7 +3,6 @@ package com.opticsappbg.opticsapp.web;
 import com.opticsappbg.opticsapp.delivery.model.Delivery;
 import com.opticsappbg.opticsapp.delivery.service.DeliveryService;
 import com.opticsappbg.opticsapp.supplier.model.Supplier;
-import com.opticsappbg.opticsapp.supplier.model.SupplierPayment;
 import com.opticsappbg.opticsapp.supplier.service.SupplierPaymentService;
 import com.opticsappbg.opticsapp.supplier.service.SupplierService;
 import com.opticsappbg.opticsapp.user.model.User;
@@ -20,9 +19,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.security.core.Authentication;
 
 import java.math.BigDecimal;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @Controller
 @RequestMapping("/suppliers")
@@ -73,37 +70,14 @@ public class SupplierController {
 
         List<Delivery> deliveries = deliveryService.getDeliveriesBySupplierId(id);
 
-        Map<Long, BigDecimal> paidAmounts = new HashMap<>();
-        Map<Long, BigDecimal> remainingAmounts = new HashMap<>();
-
-        List<Long> deliveryIds = deliveries.stream()
-                .map(Delivery::getId)
-                .toList();
-
-        Map<Long, List<SupplierPayment>> paymentsByDelivery =
-                supplierPaymentService.getPaymentsForDeliveries(deliveryIds);
-
-        for (Delivery delivery : deliveries) {
-            List<SupplierPayment> payments = paymentsByDelivery.getOrDefault(
-                    delivery.getId(),
-                    List.of()
-            );
-
-            BigDecimal paid = payments.stream()
-                    .map(SupplierPayment::getAmount)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            BigDecimal remaining = delivery.getTotalAmount().subtract(paid);
-
-            paidAmounts.put(delivery.getId(), paid);
-            remainingAmounts.put(delivery.getId(), remaining);
-        }
+        SupplierPaymentService.DeliveryPaymentSummary paymentSummary =
+                supplierPaymentService.getDeliveryPaymentSummary(deliveries);
 
         model.addAttribute("supplier", supplier);
         model.addAttribute("deliveries", deliveries);
-        model.addAttribute("paidAmounts", paidAmounts);
-        model.addAttribute("remainingAmounts", remainingAmounts);
-        model.addAttribute("paymentsByDelivery", paymentsByDelivery);
+        model.addAttribute("paidAmounts", paymentSummary.paidAmounts());
+        model.addAttribute("remainingAmounts", paymentSummary.remainingAmounts());
+        model.addAttribute("paymentsByDelivery", paymentSummary.paymentsByDelivery());
 
         return "suppliers/supplier-details";
     }

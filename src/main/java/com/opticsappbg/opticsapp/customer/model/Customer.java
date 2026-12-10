@@ -39,6 +39,15 @@ public class Customer {
     @Column
     private String email;
 
+    @Column
+    private String eik;
+
+    @Column
+    private String vat;
+
+    @Column
+    private String mol;
+
     @Column(length = 500)
     private String note;
 

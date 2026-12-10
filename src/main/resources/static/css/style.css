@@ -1880,7 +1880,7 @@ body:has(.customer-row) .content-header .order-search-form {
 
 /* Controls below the product rows */
 .product-entry-summary-row .financial-box {
-    margin-top: 1px;
+    margin-top: 8px;
 }
 
 .product-entry-summary-row {
@@ -1901,6 +1901,7 @@ body:has(.customer-row) .content-header .order-search-form {
     flex: 1;
     min-width: 0;
     max-width: 520px;
+    transform: translateY(4px);
 }
 
 .quick-product-search > input {
@@ -1946,5 +1947,15 @@ body:has(.customer-row) .content-header .order-search-form {
 
 .quick-product-result:hover {
     background: #f1f5f9;
+}
+.customers-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+
+    th:nth-child(1), td:nth-child(1) { width: 15%; }
+    th:nth-child(3), td:nth-child(3) { width: 10%; }
+    th:nth-child(4), td:nth-child(4) { width: 20%; }
+    td:nth-child(3), td:nth-child(4) { overflow-wrap: anywhere; }
 }
 

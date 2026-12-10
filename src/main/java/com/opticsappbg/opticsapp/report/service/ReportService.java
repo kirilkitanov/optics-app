@@ -185,17 +185,18 @@ public class ReportService {
 
     public List<ReportProductOption> searchReportProducts(String query, Set<ProductCategory> categories, String brand, String model, int offset) {
         if (query == null || query.isBlank()) return List.of();
-        String normalized = query.trim().toLowerCase(Locale.ROOT).replace(',', '.').replaceAll("\\s+", " ");
+        String normalized = query.trim().toLowerCase(Locale.ROOT)
+                .replace(',', '.')
+                .replaceAll("\\s+", " ");
         String categoryCsv = categories == null || categories.isEmpty() ? "" :
                 categories.stream().map(Enum::name).collect(java.util.stream.Collectors.joining(","));
         DecimalFormat format = new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.US));
 
-        java.math.BigDecimal numericValue = normalized.matches("-?\\d+\\.\\d{2}")
-                ? new java.math.BigDecimal(normalized)
-                : null;
+        boolean planSearch = normalized.equals("plan");
 
-        return productRepository.searchReportProducts(normalized, numericValue, categoryCsv,
-                brand == null ? "" : brand, model == null ? "" : model, Math.max(0, offset))
+        return productRepository.searchReportProducts(normalized, categoryCsv,
+                brand == null ? "" : brand, model == null ? "" : model,
+                Math.max(0, offset), planSearch)
                 .stream()
                 .map(p -> new ReportProductOption(p.getId(),
                         p.getBrand() + " " + p.getModel()

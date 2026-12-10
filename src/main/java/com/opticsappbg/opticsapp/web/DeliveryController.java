@@ -28,9 +28,7 @@ import org.springframework.http.MediaType;
 import com.opticsappbg.opticsapp.supplier.service.SupplierPaymentService;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.net.URLEncoder;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -119,18 +117,8 @@ public class DeliveryController {
             );
         }
 
-        Map<Long, BigDecimal> paidAmounts = new HashMap<>();
-        Map<Long, BigDecimal> remainingAmounts = new HashMap<>();
-
-        for (Delivery delivery : deliveriesPage.getContent()) {
-
-            BigDecimal paid = supplierPaymentService.getTotalPaid(delivery.getId());
-
-            BigDecimal remaining = delivery.getTotalAmount().subtract(paid);
-
-            paidAmounts.put(delivery.getId(), paid);
-            remainingAmounts.put(delivery.getId(), remaining);
-        }
+        SupplierPaymentService.DeliveryPaymentSummary paymentSummary =
+                supplierPaymentService.getDeliveryPaymentSummary(deliveriesPage.getContent());
 
         model.addAttribute("deliveries", deliveriesPage.getContent());
         model.addAttribute("deliveriesPage", deliveriesPage);
@@ -140,8 +128,8 @@ public class DeliveryController {
         model.addAttribute("startDate", startDate);
         model.addAttribute("endDate", endDate);
         model.addAttribute("search", search);
-        model.addAttribute("paidAmounts", paidAmounts);
-        model.addAttribute("remainingAmounts", remainingAmounts);
+        model.addAttribute("paidAmounts", paymentSummary.paidAmounts());
+        model.addAttribute("remainingAmounts", paymentSummary.remainingAmounts());
 
         return "deliveries/deliveries-list";
     }
@@ -182,15 +170,7 @@ public class DeliveryController {
         // Не възстановяваме предишни чернови или данни от стара фактура.
         session.removeAttribute("activeDeliveryDraft:new");
 
-        CreateDeliveryRequest request = new CreateDeliveryRequest();
-        CreateDeliveryItemRequest initialItem = new CreateDeliveryItemRequest();
-        initialItem.setCategory(com.opticsappbg.opticsapp.product.model.ProductCategory.LENS);
-        initialItem.setQuantity(1);
-        initialItem.setSph(BigDecimal.ZERO);
-        initialItem.setCyl(BigDecimal.ZERO);
-        initialItem.setAddPower(BigDecimal.ZERO);
-        initialItem.setPrism(BigDecimal.ZERO);
-        request.setItems(List.of(initialItem));
+        CreateDeliveryRequest request = deliveryDraftService.createNewDeliveryRequest();
 
         var draft = deliveryDraftService.createFromRequest(request, ownerUserId, null);
         session.setAttribute("activeDeliveryDraft:new", draft.getId());
@@ -245,13 +225,13 @@ public class DeliveryController {
 
         if (draftId != null) {
             try {
-                var existingDraft = deliveryDraftService.getDraft(draftId, ownerUserId);
-                if ("EDITING".equals(existingDraft.getStatus())) {
+                var existingDraft = deliveryDraftService.findEditableDraft(draftId, ownerUserId);
+                if (existingDraft.isPresent()) {
                     request = deliveryDraftService.toDeliveryRequest(draftId, ownerUserId);
                     model.addAttribute("createDeliveryRequest", request);
                     model.addAttribute("deliveryId", id);
                     model.addAttribute("deliveryDraftId", draftId);
-                    model.addAttribute("draftRecoveryMessage", existingDraft.getLastError());
+                    model.addAttribute("draftRecoveryMessage", existingDraft.get().getLastError());
                     if (request.getSupplierId() != null) {
                         model.addAttribute("selectedSupplier",
                                 supplierService.getSupplierById(request.getSupplierId()));

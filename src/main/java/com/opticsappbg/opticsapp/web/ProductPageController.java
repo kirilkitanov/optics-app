@@ -6,7 +6,6 @@ import com.opticsappbg.opticsapp.product.service.ProductService;
 import com.opticsappbg.opticsapp.product.service.StockAdjustmentService;
 import com.opticsappbg.opticsapp.security.AuthenticationDetails;
 import com.opticsappbg.opticsapp.user.model.User;
-import com.opticsappbg.opticsapp.user.model.UserRole;
 import com.opticsappbg.opticsapp.user.service.UserService;
 import com.opticsappbg.opticsapp.web.dto.ProductListItemDto;
 import com.opticsappbg.opticsapp.web.dto.ProductListFilterRequest;
@@ -65,35 +64,26 @@ public class ProductPageController {
             Authentication authentication) {
 
         User currentUser = userService.getCurrentUser(authentication);
-        boolean canViewPurchasePrice = currentUser.getRole() == UserRole.ADMIN
-                || currentUser.getRole() == UserRole.OWNER;
+        boolean canViewPurchasePrice = userService.canViewPurchasePrice(currentUser.getRole());
 
-        int safeOffset = Math.max(0, offset);
-        int safeLimit = Math.max(1, Math.min(limit, 500));
+        ProductService.ProductListSearchResult searchResult =
+                productService.getProductListSearchResult(
+                        filter,
+                        offset,
+                        limit,
+                        quickSearch
+                );
 
-        boolean exactNumericQuickSearch = quickSearch
-                && productService.isExactNumericSearch(filter.search());
-
-        List<ProductListItemDto> products = (exactNumericQuickSearch
-                ? productService.getProductsForNumericQuickSearch(filter, safeOffset, safeLimit)
-                : productService.getProductsForList(filter, safeOffset, safeLimit))
-                .stream()
+        List<ProductListItemDto> products = searchResult.products().stream()
                 .map(product -> ProductListItemDto.from(product, canViewPurchasePrice))
                 .toList();
 
-        long total = exactNumericQuickSearch
-                ? productService.countProductsForNumericQuickSearch(filter)
-                : productService.countProductsForList(filter);
-        long[] stockCounts = exactNumericQuickSearch
-                ? productService.countStockGroupsForNumericQuickSearch(filter)
-                : productService.countStockGroupsForList(filter);
-
         return new ProductListPageDto(
                 products,
-                total,
-                stockCounts[0],
-                stockCounts[1],
-                safeOffset + products.size() < total
+                searchResult.total(),
+                searchResult.inStockCount(),
+                searchResult.outOfStockCount(),
+                searchResult.hasMore()
         );
     }
     @GetMapping("/filter-brands")
@@ -165,12 +155,7 @@ public class ProductPageController {
             @PathVariable Long id,
             Model model) {
 
-        Product product = productService.getAllProducts()
-                .stream()
-                .filter(p -> p.getId().equals(id))
-                .findFirst()
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Продуктът не е намерен."));
+        Product product = productService.getProductById(id);
 
         model.addAttribute("product", product);
         model.addAttribute("categories", ProductCategory.values());
@@ -245,8 +230,7 @@ public class ProductPageController {
         User currentUser = userService.getCurrentUser(authentication);
 
         boolean canViewPurchasePrice =
-                currentUser.getRole() == UserRole.ADMIN
-                        || currentUser.getRole() == UserRole.OWNER;
+                userService.canViewPurchasePrice(currentUser.getRole());
 
         List<Long> productIds = productService.getAllFilteredProducts(filter)
                 .stream()

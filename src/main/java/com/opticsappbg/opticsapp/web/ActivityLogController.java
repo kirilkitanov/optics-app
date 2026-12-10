@@ -12,8 +12,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 
 @Controller
@@ -46,14 +44,6 @@ public class ActivityLogController {
             @RequestParam(required = false) String entityType,
             Model model
     ) {
-        LocalDateTime dateTimeFrom = dateFrom != null
-                ? dateFrom.atStartOfDay()
-                : null;
-
-        LocalDateTime dateTimeTo = dateTo != null
-                ? dateTo.atTime(LocalTime.MAX)
-                : null;
-
         String selectedEntityType = entityType != null && !entityType.isBlank()
                 ? entityType
                 : null;
@@ -62,8 +52,8 @@ public class ActivityLogController {
                 "logs",
                 activityLogService.findLogs(
                         userId,
-                        dateTimeFrom,
-                        dateTimeTo,
+                        dateFrom,
+                        dateTo,
                         action,
                         selectedEntityType
                 )

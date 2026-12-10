@@ -92,6 +92,9 @@ public class CustomerService {
         customer.setPhone(req.getPhone().trim());
         customer.setCity(req.getCity());
         customer.setEmail(req.getEmail());
+        customer.setEik(req.getEik());
+        customer.setVat(req.getVat());
+        customer.setMol(req.getMol());
         customer.setNote(req.getNote());
         customer.setCreatedOn(LocalDateTime.now());
 
@@ -115,6 +118,9 @@ public class CustomerService {
         customer.setPhone(req.getPhone().trim());
         customer.setCity(req.getCity());
         customer.setEmail(req.getEmail());
+        customer.setEik(req.getEik());
+        customer.setVat(req.getVat());
+        customer.setMol(req.getMol());
         customer.setNote(req.getNote());
         customer.setUpdatedOn(LocalDateTime.now());
 

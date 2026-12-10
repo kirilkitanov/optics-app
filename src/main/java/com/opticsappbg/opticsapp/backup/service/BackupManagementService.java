@@ -1,6 +1,11 @@
 package com.opticsappbg.opticsapp.backup.service;
 
 import org.springframework.stereotype.Service;
+import com.opticsappbg.opticsapp.web.dto.BackupInfo;
+
+import java.nio.file.Files;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -24,6 +29,32 @@ public class BackupManagementService {
 
     public List<Path> getBackups() throws Exception {
         return backupService.getBackups();
+    }
+
+    public List<BackupInfo> getBackupInfos() throws Exception {
+        return backupService.getBackups().stream()
+                .map(path -> {
+                    try {
+                        String fileName = path.getFileName().toString();
+                        LocalDateTime date = LocalDateTime.ofInstant(
+                                Files.getLastModifiedTime(path).toInstant(),
+                                ZoneId.systemDefault()
+                        );
+                        long sizeInBytes = Files.size(path);
+                        String size = String.format(
+                                "%.2f MB",
+                                sizeInBytes / (1024.0 * 1024.0)
+                        );
+                        return new BackupInfo(fileName, date, size);
+                    } catch (Exception exception) {
+                        throw new RuntimeException(
+                                "Не може да се прочете информацията за архив: "
+                                        + path.getFileName(),
+                                exception
+                        );
+                    }
+                })
+                .toList();
     }
 
     public void deleteBackup(String fileName) throws Exception {

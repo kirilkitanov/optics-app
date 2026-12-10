@@ -12,9 +12,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.nio.file.Files;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 
 @Controller
@@ -30,35 +27,7 @@ public class BackupController {
     @GetMapping
     public String showBackups(Model model) throws Exception {
 
-        List<BackupInfo> backups = backupManagementService.getBackups()
-                .stream()
-                .map(path -> {
-                    try {
-                        String fileName = path.getFileName().toString();
-
-                        LocalDateTime date = LocalDateTime.ofInstant(
-                                Files.getLastModifiedTime(path).toInstant(),
-                                ZoneId.systemDefault()
-                        );
-
-                        long sizeInBytes = Files.size(path);
-
-                        String size = String.format(
-                                "%.2f MB",
-                                sizeInBytes / (1024.0 * 1024.0)
-                        );
-
-                        return new BackupInfo(fileName, date, size);
-
-                    } catch (Exception exception) {
-                        throw new RuntimeException(
-                                "Не може да се прочете информацията за архив: "
-                                        + path.getFileName(),
-                                exception
-                        );
-                    }
-                })
-                .toList();
+        List<BackupInfo> backups = backupManagementService.getBackupInfos();
 
         model.addAttribute("backups", backups);
         model.addAttribute(

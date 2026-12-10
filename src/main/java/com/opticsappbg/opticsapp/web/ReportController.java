@@ -4,7 +4,7 @@ import com.opticsappbg.opticsapp.report.model.*;
 import com.opticsappbg.opticsapp.report.service.ReportService;
 import com.opticsappbg.opticsapp.report.service.ReportExcelExportService;
 import com.opticsappbg.opticsapp.security.AuthenticationDetails;
-import com.opticsappbg.opticsapp.user.model.UserRole;
+import com.opticsappbg.opticsapp.user.service.UserService;
 import com.opticsappbg.opticsapp.web.dto.report.ReportFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -34,6 +34,7 @@ public class ReportController {
 
     private final ReportService reportService;
     private final ReportExcelExportService reportExcelExportService;
+    private final UserService userService;
 
     @GetMapping
     public String reports(
@@ -57,7 +58,7 @@ public class ReportController {
         addCommonAttributes(model, user, filter);
         model.addAttribute(
                 "result",
-                reportService.generate(filter, canViewPurchaseValues(user))
+                reportService.generate(filter, userService.canViewPurchasePrice(user.getRole()))
         );
 
         return "reports/reports";
@@ -69,7 +70,7 @@ public class ReportController {
             @ModelAttribute("filter") ReportFilter filter,
             @AuthenticationPrincipal AuthenticationDetails user
     ) throws java.io.IOException {
-        boolean canViewPurchaseValues = canViewPurchaseValues(user);
+        boolean canViewPurchaseValues = userService.canViewPurchasePrice(user.getRole());
         byte[] file = reportExcelExportService.export(
                 reportService.generate(filter, canViewPurchaseValues),
                 canViewPurchaseValues
@@ -127,7 +128,7 @@ public class ReportController {
         model.addAttribute("sources", ReportSource.values());
         model.addAttribute(
                 "canViewPurchaseValues",
-                canViewPurchaseValues(user)
+                userService.canViewPurchasePrice(user.getRole())
         );
         model.addAllAttributes(reportService.getFilterOptions());
         model.addAttribute("selectedCustomer", reportService.getSelectedCustomer(filter.getCustomerId()));
@@ -137,8 +138,5 @@ public class ReportController {
         model.addAttribute("sortDirections", ReportSortDirection.values());
     }
 
-    private boolean canViewPurchaseValues(AuthenticationDetails user) {
-        return user.getRole() == UserRole.ADMIN
-                || user.getRole() == UserRole.OWNER;
-    }
+
 }

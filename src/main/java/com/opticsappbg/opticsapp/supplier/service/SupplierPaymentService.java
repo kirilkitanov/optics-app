@@ -85,6 +85,48 @@ public class SupplierPaymentService {
     }
 
     @Transactional(readOnly = true)
+    public DeliveryPaymentSummary getDeliveryPaymentSummary(List<Delivery> deliveries) {
+        if (deliveries == null || deliveries.isEmpty()) {
+            return new DeliveryPaymentSummary(Map.of(), Map.of(), Map.of());
+        }
+
+        List<Long> deliveryIds = deliveries.stream()
+                .map(Delivery::getId)
+                .toList();
+
+        Map<Long, List<SupplierPayment>> paymentsByDelivery = getPaymentsForDeliveries(deliveryIds);
+        Map<Long, BigDecimal> paidAmounts = new java.util.HashMap<>();
+        Map<Long, BigDecimal> remainingAmounts = new java.util.HashMap<>();
+
+        for (Delivery delivery : deliveries) {
+            BigDecimal paid = paymentsByDelivery
+                    .getOrDefault(delivery.getId(), List.of())
+                    .stream()
+                    .map(SupplierPayment::getAmount)
+                    .filter(java.util.Objects::nonNull)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            paidAmounts.put(delivery.getId(), paid);
+            remainingAmounts.put(
+                    delivery.getId(),
+                    delivery.getTotalAmount().subtract(paid)
+            );
+        }
+
+        return new DeliveryPaymentSummary(
+                paidAmounts,
+                remainingAmounts,
+                paymentsByDelivery
+        );
+    }
+
+    public record DeliveryPaymentSummary(
+            Map<Long, BigDecimal> paidAmounts,
+            Map<Long, BigDecimal> remainingAmounts,
+            Map<Long, List<SupplierPayment>> paymentsByDelivery) {
+    }
+
+    @Transactional(readOnly = true)
     public BigDecimal getTotalPaid(Long deliveryId) {
         return supplierPaymentRepository
                 .findByDelivery_IdOrderByPaymentDateDesc(deliveryId)

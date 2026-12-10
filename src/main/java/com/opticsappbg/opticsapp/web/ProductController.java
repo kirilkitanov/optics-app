@@ -4,7 +4,7 @@ import com.opticsappbg.opticsapp.product.model.Product;
 import com.opticsappbg.opticsapp.product.model.ProductCategory;
 import com.opticsappbg.opticsapp.product.service.ProductService;
 import com.opticsappbg.opticsapp.security.AuthenticationDetails;
-import com.opticsappbg.opticsapp.user.model.UserRole;
+import com.opticsappbg.opticsapp.user.service.UserService;
 import com.opticsappbg.opticsapp.web.dto.CreateOrderItemRequest;
 import com.opticsappbg.opticsapp.web.dto.ProductLookupResponse;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +23,7 @@ import java.util.List;
 public class ProductController {
 
     private final ProductService productService;
+    private final UserService userService;
 
     @GetMapping("/brand-suggestions")
     public List<String> brandSuggestions(
@@ -76,7 +77,7 @@ public class ProductController {
         request.setAddPower(addPower);
         request.setPrism(prism);
 
-        boolean canViewPurchasePrice = canViewPurchasePrice(user);
+        boolean canViewPurchasePrice = userService.canViewPurchasePrice(user.getRole());
 
         return productService.findProductsByCharacteristics(request)
                 .stream()
@@ -106,7 +107,7 @@ public class ProductController {
             Product product = productService.getByBarcode(barcode);
 
             return ResponseEntity.ok(
-                    mapToLookupResponse(product, canViewPurchasePrice(user))
+                    mapToLookupResponse(product, userService.canViewPurchasePrice(user.getRole()))
             );
 
         } catch (IllegalArgumentException e) {
@@ -136,11 +137,6 @@ public class ProductController {
                 product.getRetailPrice(),
                 canViewPurchasePrice ? product.getPurchasePrice() : null
         );
-    }
-
-    private boolean canViewPurchasePrice(AuthenticationDetails user) {
-        return user.getRole() == UserRole.ADMIN
-                || user.getRole() == UserRole.OWNER;
     }
 }
 
