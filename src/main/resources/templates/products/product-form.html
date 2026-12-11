@@ -24,7 +24,9 @@
                     Нов продукт
                 </h1>
 
-                <a th:href="@{/products}" class="btn-new-order">Назад</a>
+                <a th:href="@{/products}" class="btn-new-order"
+                   th:attr="data-product-id=${isEdit ? product.id : ''}"
+                   onclick="const params = new URLSearchParams(window.location.search); const productId = this.dataset.productId; if (productId) params.set('selectedProductId', productId); window.location.href = '/products?' + params.toString(); return false;">Назад</a>
             </div>
 
             <div class="table-container">
@@ -43,6 +45,17 @@
                       th:object="${product}"
                       method="post"
                       novalidate>
+
+                    <th:block th:if="${isEdit}">
+                        <input type="hidden" name="filterStockFilter" th:value="${filters.stockFilter}">
+                        <input type="hidden" name="filterSearch" th:value="${filters.search}">
+                        <input type="hidden" name="filterCategory" th:value="${filters.category}">
+                        <input type="hidden" name="filterBrand" th:value="${filters.brand}">
+                        <input type="hidden" name="filterModel" th:value="${filters.model}">
+                        <input type="hidden" name="filterSph" th:value="${filters.sph}">
+                        <input type="hidden" name="filterCyl" th:value="${filters.cyl}">
+                        <input type="hidden" name="filterAddPower" th:value="${filters.addPower}">
+                    </th:block>
 
                     <div class="item-row">
 

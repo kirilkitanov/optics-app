@@ -28,7 +28,7 @@
                        id="exportProductsButton">
                         Експорт в Excel
                     </a>
-                    <a th:href="@{/products/new}" class="btn-new-order">Нов продукт</a>
+                    <a href="/products/new" class="btn-new-order" id="newProductButton">Нов продукт</a>
                 </div>
             </div>
 
@@ -128,8 +128,8 @@
                                 aria-label="Филтър по добавка">
 
                         <select id="stockFilter" aria-label="Филтър по наличност">
-                            <option value="" selected>Скрий всички</option>
-                            <option value="non-zero">Налични и отрицателни</option>
+                            <option value="">Скрий всички</option>
+                            <option value="non-zero" selected>Налични и отрицателни</option>
                             <option value="all">Всички наличности</option>
                             <option value="in-stock">С наличност</option>
                             <option value="zero-stock">Нулева наличност</option>
@@ -343,7 +343,7 @@
 <script th:inline="javascript">
     let products = [];
     const canViewPurchasePrice = /*[[${currentUser.role.name() == 'ADMIN' or currentUser.role.name() == 'OWNER'}]]*/ false;
-    const initialSelectedProductId =
+    let initialSelectedProductId =
         /*[[${selectedProductId}]]*/ null;
 
     const productSearch = document.getElementById('productSearch');
@@ -610,10 +610,13 @@
 
                 if (selectedProduct) {
                     showProductDetails(initialSelectedProductId);
+                    initialSelectedProductId = null;
                 } else if (hasMoreProducts) {
                     isLoadingProducts = false;
                     await loadProducts(false);
                     return;
+                } else {
+                    initialSelectedProductId = null;
                 }
             }
         } catch (error) {
@@ -627,9 +630,14 @@
         }
     }
 
+    function reloadProductsForFilterChange() {
+        initialSelectedProductId = null;
+        loadProducts(true);
+    }
+
     function scheduleFilterReload() {
         clearTimeout(filterDebounceTimer);
-        filterDebounceTimer = setTimeout(() => loadProducts(true), 250);
+        filterDebounceTimer = setTimeout(reloadProductsForFilterChange, 250);
     }
 
     let modelSuggestionTimer = null;
@@ -755,13 +763,14 @@
     });
 
     categoryFilter.addEventListener('change', async () => {
+        initialSelectedProductId = null;
         brandFilter.value = '';
         modelFilter.value = '';
         modelSuggestionRequest++;
         clearTimeout(modelSuggestionTimer);
         hideModelSuggestions();
         await refreshBrandOptions();
-        loadProducts(true);
+        reloadProductsForFilterChange();
     });
 
     brandFilter.addEventListener('change', () => {
@@ -769,10 +778,10 @@
         modelSuggestionRequest++;
         clearTimeout(modelSuggestionTimer);
         hideModelSuggestions();
-        loadProducts(true);
+        reloadProductsForFilterChange();
     });
 
-    stockFilter.addEventListener('change', () => loadProducts(true));
+    stockFilter.addEventListener('change', reloadProductsForFilterChange);
 
     function maybeLoadMoreProducts() {
         if (!hasMoreProducts || isLoadingProducts || !stockFilter.value) return;
@@ -853,8 +862,15 @@
 
     document.getElementById('editProductButton').addEventListener('click', function () {
         if (selectedProductId !== null) {
-            window.location.href = '/products/' + selectedProductId + '/edit';
+            const params = new URLSearchParams(getProductFilters());
+            window.location.href = '/products/' + selectedProductId + '/edit?' + params.toString();
         }
+    });
+
+    document.getElementById('newProductButton').addEventListener('click', function (event) {
+        event.preventDefault();
+        const params = new URLSearchParams(getProductFilters());
+        window.location.href = '/products/new?' + params.toString();
     });
 
 
@@ -1112,11 +1128,28 @@
             behavior: 'auto'
         });
     });
-    // След редакция зареждаме списъка и възстановяваме избрания продукт.
-    if (initialSelectedProductId !== null) {
-        stockFilter.value = 'all';
-        loadProducts(true);
-    }
+    // Възстановяваме филтрите, с които е отворена страницата.
+    const initialFilters = {
+        stockFilter: /*[[${filters.stockFilter}]]*/ null,
+        search: /*[[${filters.search}]]*/ null,
+        category: /*[[${filters.category}]]*/ null,
+        brand: /*[[${filters.brand}]]*/ null,
+        model: /*[[${filters.model}]]*/ null,
+        sph: /*[[${filters.sph}]]*/ null,
+        cyl: /*[[${filters.cyl}]]*/ null,
+        addPower: /*[[${filters.addPower}]]*/ null
+    };
+
+    if (initialFilters.stockFilter) stockFilter.value = initialFilters.stockFilter;
+    if (initialFilters.search !== null) productSearch.value = initialFilters.search;
+    if (initialFilters.category !== null) categoryFilter.value = initialFilters.category;
+    if (initialFilters.brand !== null) brandFilter.value = initialFilters.brand;
+    if (initialFilters.model !== null) modelFilter.value = initialFilters.model;
+    if (initialFilters.sph !== null) sphFilter.value = initialFilters.sph;
+    if (initialFilters.cyl !== null) cylFilter.value = initialFilters.cyl;
+    if (initialFilters.addPower !== null) addFilter.value = initialFilters.addPower;
+
+    loadProducts(true);
 
     function openDeleteModal() {
         document.getElementById('deleteProductModal').style.display = 'flex';

@@ -1,5 +1,7 @@
 package com.opticsappbg.opticsapp.product.service;
 
+import com.opticsappbg.opticsapp.activity.model.ActivityAction;
+import com.opticsappbg.opticsapp.activity.service.ActivityLogService;
 import com.opticsappbg.opticsapp.web.dto.StockAdjustmentRequest;
 import com.opticsappbg.opticsapp.web.dto.StockAdjustmentResponse;
 import com.opticsappbg.opticsapp.product.model.Product;
@@ -21,6 +23,7 @@ public class StockAdjustmentService {
     private final ProductRepository productRepository;
     private final StockAdjustmentRepository stockAdjustmentRepository;
     private final UserRepository userRepository;
+    private final ActivityLogService activityLogService;
 
 
     @Transactional
@@ -79,6 +82,15 @@ public class StockAdjustmentService {
 
         productRepository.save(product);
         stockAdjustmentRepository.save(adjustment);
+
+        activityLogService.log(
+                ActivityAction.UPDATE,
+                "PRODUCT",
+                productId,
+                "Променена наличност на продукт "
+                        + product.getBrand() + " " + product.getModel()
+                        + ": " + previousQuantity + " → " + actualNewQuantity
+        );
 
         return new StockAdjustmentResponse(
                 true,

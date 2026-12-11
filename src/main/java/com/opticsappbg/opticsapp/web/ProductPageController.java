@@ -42,13 +42,16 @@ public class ProductPageController {
 
     @GetMapping
     public String productsPage(
-            @RequestParam(required = false) Long selectedProductId, Model model) {
+            @RequestParam(required = false) Long selectedProductId,
+            @ModelAttribute ProductListFilterRequest filters,
+            Model model) {
 
         model.addAttribute("products", List.of());
         model.addAttribute("categories", ProductCategory.values());
         model.addAttribute("brands", productService.getUniqueBrandNames());
 
         model.addAttribute("selectedProductId", selectedProductId);
+        model.addAttribute("filters", filters);
         model.addAttribute("activeSection", "products");
 
         return "products/products-list";
@@ -153,6 +156,7 @@ public class ProductPageController {
     @GetMapping("/{id}/edit")
     public String editProductPage(
             @PathVariable Long id,
+            @ModelAttribute ProductListFilterRequest filters,
             Model model) {
 
         Product product = productService.getProductById(id);
@@ -160,6 +164,10 @@ public class ProductPageController {
         model.addAttribute("product", product);
         model.addAttribute("categories", ProductCategory.values());
         model.addAttribute("isEdit", true);
+        model.addAttribute("filters", filters.stockFilter() == null
+                ? new ProductListFilterRequest("non-zero", filters.search(), filters.category(),
+                        filters.brand(), filters.model(), filters.sph(), filters.cyl(), filters.addPower())
+                : filters);
         model.addAttribute("activeSection", "products");
         model.addAttribute("brandModelPairs", productService.getBrandModelPairs());
         model.addAttribute("brands", productService.getUniqueBrandNames());
@@ -172,7 +180,20 @@ public class ProductPageController {
             @PathVariable Long id,
             @org.springframework.web.bind.annotation.ModelAttribute("product")
             Product product,
+            @RequestParam(required = false) String filterStockFilter,
+            @RequestParam(required = false) String filterSearch,
+            @RequestParam(required = false) String filterCategory,
+            @RequestParam(required = false) String filterBrand,
+            @RequestParam(required = false) String filterModel,
+            @RequestParam(required = false) String filterSph,
+            @RequestParam(required = false) String filterCyl,
+            @RequestParam(required = false) String filterAddPower,
             RedirectAttributes redirectAttributes) {
+
+        ProductListFilterRequest filters = new ProductListFilterRequest(
+                filterStockFilter, filterSearch, filterCategory, filterBrand,
+                filterModel, filterSph, filterCyl, filterAddPower
+        );
 
         try {
             productService.updateProduct(id, product);
@@ -182,7 +203,17 @@ public class ProductPageController {
                     "Продуктът е редактиран успешно."
             );
 
-            return "redirect:/products?selectedProductId=" + id;
+            redirectAttributes.addAttribute("selectedProductId", id);
+            redirectAttributes.addAttribute("stockFilter", filters.stockFilter());
+            redirectAttributes.addAttribute("search", filters.search());
+            redirectAttributes.addAttribute("category", filters.category());
+            redirectAttributes.addAttribute("brand", filters.brand());
+            redirectAttributes.addAttribute("model", filters.model());
+            redirectAttributes.addAttribute("sph", filters.sph());
+            redirectAttributes.addAttribute("cyl", filters.cyl());
+            redirectAttributes.addAttribute("addPower", filters.addPower());
+
+            return "redirect:/products";
 
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute(
