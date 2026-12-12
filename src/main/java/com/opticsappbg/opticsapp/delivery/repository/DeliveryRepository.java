@@ -59,6 +59,17 @@ public interface DeliveryRepository extends JpaRepository<Delivery, Long> {
     """)
     Optional<Delivery> findByIdWithItemsAndProducts(@Param("id") Long id);
 
+    @Query("""
+    SELECT d.id, SUM(i.quantity)
+    FROM Delivery d
+    LEFT JOIN d.items i
+    WHERE d.id IN :deliveryIds
+    GROUP BY d.id
+    """)
+    List<Object[]> sumItemQuantitiesByDeliveryIds(
+            @Param("deliveryIds") List<Long> deliveryIds
+    );
+
     List<Delivery> findBySupplier_Id(Long supplierId);
 
     @Query("""

@@ -11,6 +11,9 @@ import com.opticsappbg.opticsapp.supplier.repository.SupplierRepository;
 import com.opticsappbg.opticsapp.user.model.User;
 import com.opticsappbg.opticsapp.web.dto.CreateDeliveryRequest;
 import com.opticsappbg.opticsapp.web.dto.CreateDeliveryItemRequest;
+import com.opticsappbg.opticsapp.web.dto.DeliveryImportPreview;
+import com.opticsappbg.opticsapp.web.dto.DeliveryImportPreviewItem;
+import com.opticsappbg.opticsapp.product.model.ProductCategory;
 import com.opticsappbg.opticsapp.activity.model.ActivityAction;
 import com.opticsappbg.opticsapp.activity.service.ActivityLogService;
 
@@ -33,6 +36,7 @@ import org.springframework.data.domain.Pageable;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.HashMap;
 
@@ -45,6 +49,63 @@ public class DeliveryService {
     private final SupplierRepository supplierRepository;
     private final ProductService productService;
     private final ActivityLogService activityLogService;
+
+    public CreateDeliveryRequest createNewDeliveryRequest() {
+        CreateDeliveryRequest request = new CreateDeliveryRequest();
+        CreateDeliveryItemRequest initialItem = new CreateDeliveryItemRequest();
+        initialItem.setCategory(ProductCategory.LENS);
+        initialItem.setQuantity(1);
+        initialItem.setSph(BigDecimal.ZERO);
+        initialItem.setCyl(BigDecimal.ZERO);
+        initialItem.setAddPower(BigDecimal.ZERO);
+        initialItem.setPrism(BigDecimal.ZERO);
+        request.setItems(List.of(initialItem));
+        return request;
+    }
+
+    public CreateDeliveryRequest toDeliveryRequest(
+            DeliveryImportPreview preview,
+            CreateDeliveryRequest header) {
+
+        if (preview == null || !preview.isValid()) {
+            throw new IllegalArgumentException("Excel прегледът не е валиден.");
+        }
+
+        CreateDeliveryRequest request = new CreateDeliveryRequest();
+        if (header != null) {
+            request.setInvoiceNumber(header.getInvoiceNumber());
+            request.setInvoiceDate(header.getInvoiceDate());
+            request.setDocumentType(header.getDocumentType());
+            request.setSupplierId(header.getSupplierId());
+            request.setNote(header.getNote());
+            request.setDiscountPercentage(header.getDiscountPercentage());
+            request.setTotalAmount(header.getTotalAmount());
+            request.setUpdateProductPurchasePrices(header.isUpdateProductPurchasePrices());
+        }
+
+        List<CreateDeliveryItemRequest> items = new ArrayList<>(preview.getItems().size());
+        for (DeliveryImportPreviewItem source : preview.getItems()) {
+            CreateDeliveryItemRequest item = new CreateDeliveryItemRequest();
+            item.setProductId(source.getProductId());
+            item.setNewProductKey(source.getNewProductKey());
+            item.setCategory(source.getCategory());
+            item.setBrand(source.getBrand());
+            item.setModel(source.getModel());
+            item.setBarcode(source.getBarcode());
+            item.setSizeOrDiameter(source.getSizeOrDiameter());
+            item.setSph(source.getSph());
+            item.setCyl(source.getCyl());
+            item.setAddPower(source.getAddPower());
+            item.setPrism(source.getPrism());
+            item.setQuantity(source.getQuantity());
+            item.setPurchasePriceAtDelivery(source.getPurchasePriceAtDelivery());
+            item.setRetailPrice(source.getRetailPrice());
+            items.add(item);
+        }
+
+        request.setItems(items);
+        return request;
+    }
 
     @Transactional
     public Delivery createDelivery(CreateDeliveryRequest request, User user) {
@@ -308,6 +369,25 @@ public class DeliveryService {
                 end,
                 pageable
         );
+    }
+
+    public Map<Long, Long> getDeliveryItemCounts(List<Delivery> deliveries) {
+        if (deliveries == null || deliveries.isEmpty()) {
+            return Map.of();
+        }
+
+        List<Long> deliveryIds = deliveries.stream()
+                .map(Delivery::getId)
+                .toList();
+
+        Map<Long, Long> itemCounts = new HashMap<>();
+        deliveryRepository.sumItemQuantitiesByDeliveryIds(deliveryIds)
+                .forEach(row -> itemCounts.put(
+                        (Long) row[0],
+                        row[1] == null ? 0L : ((Number) row[1]).longValue()
+                ));
+
+        return itemCounts;
     }
 
     private String toCaseInsensitiveGlobPattern(String value) {

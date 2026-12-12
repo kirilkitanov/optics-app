@@ -73,6 +73,7 @@
                         <th>Фактура №</th>
                         <th>Тип документ</th>
                         <th>Доставчик</th>
+                        <th>Брой</th>
                         <th>Обща сума</th>
                         <th>Платено</th>
                         <th>Оставащо</th>
@@ -89,6 +90,7 @@
                         <td><a th:href="@{/suppliers/{id}(id=${delivery.supplier.id})}"
                                th:text="${delivery.supplier.companyName}"
                                style="color: inherit; text-decoration: none; cursor: pointer;"></a></td>
+                        <td th:text="${itemCounts[delivery.id] != null ? itemCounts[delivery.id] : 0}"></td>
                         <td th:text="${#numbers.formatDecimal(delivery.totalAmount, 1, 'WHITESPACE', 2, 'POINT') + ' eur'}"></td>
                         <td th:text="${#numbers.formatDecimal(paidAmounts[delivery.id], 1, 'WHITESPACE', 2, 'POINT') + ' eur'}"></td>
                         <td>
@@ -113,13 +115,13 @@
                     </tr>
 
                     <tr id="noSearchResults" style="display: none;">
-                        <td colspan="7" class="empty-table-message">
+                        <td colspan="8" class="empty-table-message">
                             Няма доставки, отговарящи на търсенето.
                         </td>
                     </tr>
 
                     <tr th:if="${#lists.isEmpty(deliveries)}">
-                        <td colspan="8" class="empty-table-message">
+                        <td colspan="9" class="empty-table-message">
                             Няма намерени доставки.
                         </td>
                     </tr>
