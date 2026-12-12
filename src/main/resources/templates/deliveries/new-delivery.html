@@ -8,14 +8,6 @@
     <meta th:name="_csrf" th:content="${_csrf.token}"/>
     <meta th:name="_csrf_header" th:content="${_csrf.headerName}"/>
 
-    <style>
-        /* Keep one continuous delivery list while allowing the browser to skip off-screen painting. */
-        .delivery-page #prescriptionItems .item-row {
-            content-visibility: auto;
-            contain-intrinsic-size: auto 210px;
-        }
-    </style>
-
 </head>
 <body>
 
@@ -1297,7 +1289,7 @@
         return quantity * price;
     }
 
-    function recalcBaseTotal(changedRow = null) {
+    function recalcBaseTotal(changedRow = null, saveHeader = true) {
         if (changedRow && baseTotalInitialized) {
             const previousTotal = rowBaseTotals.get(changedRow) || 0;
             const currentTotal = getRowBaseTotal(changedRow);
@@ -1324,7 +1316,9 @@
         );
 
         setTotal(cachedBaseTotal - (cachedBaseTotal * discount / 100));
-        scheduleDraftHeaderSave();
+        if (saveHeader) {
+            scheduleDraftHeaderSave();
+        }
 
         return cachedBaseTotal;
     }
@@ -1414,7 +1408,8 @@
             toggleFieldsByCategory(select);
         });
 
-        recalcBaseTotal();
+        // Initial calculation must not trigger an unnecessary draft-header write.
+        recalcBaseTotal(null, false);
     });
 
     function handleBarcodeKeydown(event, input) {

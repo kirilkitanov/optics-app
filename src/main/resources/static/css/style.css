@@ -1964,4 +1964,9 @@ body:has(.customer-row) .content-header .order-search-form {
     th:nth-child(4), td:nth-child(4) { width: 20%; }
     td:nth-child(3), td:nth-child(4) { overflow-wrap: anywhere; }
 }
+/* Keep one continuous delivery list while allowing the browser to skip off-screen painting. */
+ .delivery-page #prescriptionItems .item-row {
+     content-visibility: auto;
+     contain-intrinsic-size: auto 210px;
+ }
 
