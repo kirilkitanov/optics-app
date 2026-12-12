@@ -15,6 +15,16 @@ import java.util.List;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
+    @Query("""
+            SELECT DISTINCT o FROM Order o
+            LEFT JOIN FETCH o.items item
+            LEFT JOIN FETCH item.product
+            LEFT JOIN FETCH o.customer
+            WHERE o.id = :id
+            """)
+    java.util.Optional<Order> findForPrintById(@Param("id") Long id);
+
+
     List<Order> findByStatusNotInOrderByCreatedOnDesc(
             List<OrderStatus> statuses
     );

@@ -618,6 +618,12 @@ button[type="submit"].btn-new-order {
     font-size: 14px;
     font-weight: bold;
 }
+.form-actions .btn-print-order {
+    margin-right: 10px;
+}
+.form-actions .btn-print-order:only-child {
+    margin-right: 0;
+}
 
 .modal-content h3 {
     color: #1f4e79;

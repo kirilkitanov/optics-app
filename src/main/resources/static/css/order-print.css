@@ -1,0 +1,253 @@
+@page {
+    size: A4 portrait;
+    margin: 14mm;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #f2f4f7;
+    color: #202936;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+}
+
+.print-page {
+    width: 210mm;
+    min-height: 297mm;
+    margin: 24px auto;
+    padding: 18mm 16mm;
+    background: #fff;
+    box-shadow: 0 2px 14px rgba(0, 0, 0, .12);
+}
+
+.print-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-bottom: 24px;
+}
+
+.action-link,
+.action-button {
+    display: inline-block;
+    padding: 9px 14px;
+    border: 1px solid #244c70;
+    border-radius: 4px;
+    background: #fff;
+    color: #244c70;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.action-button {
+    background: #244c70;
+    color: #fff;
+}
+
+.document-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 16px;
+    border-bottom: 2px solid #244c70;
+}
+
+.document-header h1 {
+    margin: 0 0 8px;
+    color: #244c70;
+    font-size: 25px;
+}
+
+.document-number,
+.document-date {
+    margin: 0;
+}
+
+.document-date {
+    display: grid;
+    gap: 6px;
+    text-align: right;
+}
+
+.optics-name {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    margin-bottom: 18px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.optics-name i {
+    display: block;
+    flex: 1;
+    max-width: 280px;
+    height: 18px;
+    border-bottom: 1px solid #687586;
+}
+
+.customer-section {
+    margin: 22px 0;
+}
+
+h2 {
+    margin: 0 0 10px;
+    color: #244c70;
+    font-size: 15px;
+}
+
+.customer-section p {
+    margin: 5px 0;
+}
+
+.customer-name {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+section {
+    margin-top: 22px;
+}
+
+.table-wrap {
+    width: 100%;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+}
+
+.optical-table,
+.product-table {
+    table-layout: fixed;
+}
+
+.optical-table th:nth-child(1),
+.optical-table td:nth-child(1) {
+    width: 7%;
+}
+
+.optical-table th:nth-child(2),
+.optical-table td:nth-child(2) {
+    width: 22%;
+}
+
+.product-table th:nth-child(1),
+.product-table td:nth-child(1) {
+    width: 14%;
+}
+
+.product-table th:nth-child(2),
+.product-table td:nth-child(2) {
+    width: 44%;
+}
+
+th,
+td {
+    padding: 7px 5px;
+    border: 1px solid #cbd2da;
+    text-align: left;
+    vertical-align: middle;
+}
+
+th {
+    background: #edf2f7;
+    color: #24384d;
+    font-weight: 700;
+}
+
+.product-cell strong,
+.product-cell span,
+.product-cell small {
+    display: block;
+}
+
+.product-cell small {
+    margin-top: 3px;
+    color: #687586;
+}
+
+.number-cell {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.order-note {
+    margin-top: 22px;
+    padding: 10px;
+    border: 1px solid #d5dbe2;
+    white-space: pre-wrap;
+}
+
+.totals-section {
+    width: 260px;
+    margin: 24px 0 0 auto;
+}
+
+.totals-section div {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 6px 0;
+}
+
+.totals-section .final-total {
+    margin-top: 5px;
+    padding-top: 10px;
+    border-top: 2px solid #244c70;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.document-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 40px;
+    margin-top: 65px;
+}
+
+.document-footer div {
+    width: 42%;
+}
+
+.document-footer span {
+    display: block;
+    margin-bottom: 28px;
+}
+
+.document-footer i {
+    display: block;
+    border-bottom: 1px solid #687586;
+}
+
+@media print {
+    body {
+        background: #fff;
+        font-size: 11px;
+    }
+
+    .print-page {
+        width: auto;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+    }
+
+    .print-actions {
+        display: none;
+    }
+
+    section,
+    table,
+    tr {
+        break-inside: avoid;
+    }
+}

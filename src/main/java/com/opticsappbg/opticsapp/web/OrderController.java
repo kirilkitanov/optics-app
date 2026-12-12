@@ -88,6 +88,12 @@ public class OrderController {
         }
     }
 
+    @GetMapping("/{id}/print")
+    public String printOrder(@PathVariable Long id, Model model) {
+        model.addAttribute("order", orderService.getOrderForPrint(id));
+        return "orders/order-print";
+    }
+
     @GetMapping("/{id}/edit")
     public String showEditOrderForm(@PathVariable Long id, Model model) {
 

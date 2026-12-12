@@ -119,6 +119,12 @@ public class OrderService {
                 .orElseThrow(() -> new RuntimeException("Order not found"));
     }
 
+    @Transactional(readOnly = true)
+    public Order getOrderForPrint(Long id) {
+        return orderRepository.findForPrintById(id)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
+    }
+
     public List<Order> getOrdersByPeriod(
             LocalDate startDate,
             LocalDate endDate) {

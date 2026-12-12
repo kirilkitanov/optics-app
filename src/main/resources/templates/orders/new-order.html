@@ -353,11 +353,21 @@
                                 </div>
                             </div>
 
-                            <div class="form-actions" th:if="${readOnly != true}">
-                                <button type="submit" class="btn-new-order">Запази</button>
-                            </div>
-
                     </fieldset>
+
+                    <div class="form-actions">
+                        <a th:if="${order != null}"
+                           th:href="@{/orders/{id}/print(id=${order.id})}"
+                           class="btn-new-order btn-print-order"
+                           target="_blank">
+                            Печат
+                        </a>
+                        <button type="submit"
+                                class="btn-new-order"
+                                th:if="${readOnly != true}">
+                            Запази
+                        </button>
+                    </div>
                 </form>
 
             </div>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="bg" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="'Поръчка № ' + ${order.orderNumber}">Поръчка</title>
+    <link rel="stylesheet" th:href="@{/css/order-print.css}">
+</head>
+<body>
+<div class="print-page">
+    <div class="print-actions">
+        <button type="button" class="action-link" onclick="window.close()">Затвори</button>
+        <button type="button" class="action-button" onclick="window.print()">Печат / PDF</button>
+    </div>
+
+    <div class="optics-name">
+        <span>Оптика:</span>
+        <i></i>
+    </div>
+
+    <header class="document-header">
+        <div>
+            <h1>Поръчка</h1>
+            <p class="document-number">№ <strong th:text="${order.orderNumber}">000000</strong></p>
+        </div>
+        <div class="document-date">
+            <span>Дата</span>
+            <strong th:text="${#temporals.format(order.createdOn, 'dd.MM.yyyy')}">12.12.2026</strong>
+        </div>
+    </header>
+
+    <section class="customer-section">
+        <h2>Клиент</h2>
+        <p class="customer-name" th:text="${order.customer.fullName}">Име на клиент</p>
+        <p th:if="${order.customer.phone != null and !#strings.isEmpty(order.customer.phone)}">
+            Телефон: <span th:text="${order.customer.phone}"></span>
+        </p>
+    </section>
+
+    <section th:if="${order.items.?[product.category.name() == 'LENS' or product.category.name() == 'CONTACT_LENS'].size() > 0}">
+        <h2>Стъкла и контактни лещи</h2>
+        <div class="table-wrap">
+            <table class="optical-table">
+                <thead>
+                <tr>
+                    <th>Око</th>
+                    <th>Продукт</th>
+                    <th>SPH</th>
+                    <th>CYL</th>
+                    <th>AXIS</th>
+                    <th>ADD</th>
+                    <th>PRISM</th>
+                    <th>BASE</th>
+                    <th>Кол.</th>
+                    <th>Ед. цена</th>
+                    <th>Общо</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="item : ${order.items}"
+                    th:if="${item.product.category.name() == 'LENS' or item.product.category.name() == 'CONTACT_LENS'}">
+                    <td th:text="${item.eyeSide != null and item.eyeSide.name() != 'NONE' ? item.eyeSide.displayName : '-'}">Дясно око</td>
+                    <td class="product-cell">
+                        <strong th:text="${item.product.brand}">Бранд</strong>
+                        <span th:text="${item.product.model}">Модел</span>
+                        <small th:if="${item.product.sizeOrDiameter != null and !#strings.isEmpty(item.product.sizeOrDiameter)}"
+                               th:text="${item.product.sizeOrDiameter}"></small>
+                    </td>
+                    <td th:text="${item.product.sph != null ? #numbers.formatDecimal(item.product.sph, 1, 2) : ''}">0.00</td>
+                    <td th:text="${item.product.cyl != null and item.product.cyl.signum() != 0 ? #numbers.formatDecimal(item.product.cyl, 1, 2) : ''}"></td>
+                    <td th:text="${item.axis != null and ((item.product.cyl != null and item.product.cyl.signum() != 0) or (item.product.prism != null and item.product.prism.signum() != 0)) ? item.axis : ''}"></td>
+                    <td th:text="${item.product.addPower != null and item.product.addPower.signum() != 0 ? #numbers.formatDecimal(item.product.addPower, 1, 2) : ''}"></td>
+                    <td th:text="${item.product.prism != null and item.product.prism.signum() != 0 ? #numbers.formatDecimal(item.product.prism, 1, 2) : ''}"></td>
+                    <td th:text="${item.prismBase != null and !#strings.isEmpty(#strings.trim(item.prismBase)) ? item.prismBase : ''}"></td>
+                    <td class="number-cell" th:text="${item.quantity}">1</td>
+                    <td class="number-cell" th:text="${#numbers.formatDecimal(item.salePriceAtSale, 1, 2)}">0.00</td>
+                    <td class="number-cell" th:text="${#numbers.formatDecimal(item.salePriceAtSale * item.quantity, 1, 2)}">0.00</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section th:if="${order.items.?[product.category.name() != 'LENS' and product.category.name() != 'CONTACT_LENS'].size() > 0}">
+        <h2>Рамки, слънчеви очила и аксесоари</h2>
+        <div class="table-wrap">
+            <table class="product-table">
+                <thead>
+                <tr>
+                    <th>Категория</th>
+                    <th>Продукт</th>
+                    <th>Кол.</th>
+                    <th>Ед. цена</th>
+                    <th>Общо</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="item : ${order.items}"
+                    th:if="${item.product.category.name() != 'LENS' and item.product.category.name() != 'CONTACT_LENS'}">
+                    <td th:text="${item.product.category.displayName}">Рамки</td>
+                    <td class="product-cell">
+                        <strong th:text="${item.product.brand}">Бранд</strong>
+                        <span th:text="${item.product.model}">Модел</span>
+                        <small th:if="${item.product.sizeOrDiameter != null and !#strings.isEmpty(item.product.sizeOrDiameter)}"
+                               th:text="${item.product.sizeOrDiameter}"></small>
+                    </td>
+                    <td class="number-cell" th:text="${item.quantity}">1</td>
+                    <td class="number-cell" th:text="${#numbers.formatDecimal(item.salePriceAtSale, 1, 2)}">0.00</td>
+                    <td class="number-cell" th:text="${#numbers.formatDecimal(item.salePriceAtSale * item.quantity, 1, 2)}">0.00</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <p class="order-note" th:if="${order.note != null and !#strings.isEmpty(order.note)}">
+        <strong>Бележка:</strong>
+        <span th:text="${order.note}"></span>
+    </p>
+
+    <section class="totals-section">
+        <div th:if="${order.discountPercentage != null and order.discountPercentage > 0}">
+            <span>Общо преди отстъпка</span>
+            <strong th:text="${#numbers.formatDecimal(order.totalBeforeDiscount, 1, 2)}">0.00</strong>
+        </div>
+        <div th:if="${order.discountPercentage != null and order.discountPercentage > 0}">
+            <span>Отстъпка</span>
+            <strong th:text="${#numbers.formatDecimal(order.discountPercentage, 1, 0) + '%'}">0%</strong>
+        </div>
+        <div class="final-total">
+            <span>Крайна сума</span>
+            <strong th:text="${#numbers.formatDecimal(order.total, 1, 2)}">0.00</strong>
+        </div>
+    </section>
+
+    <footer class="document-footer">
+        <div><span>Подпис на клиента</span><i></i></div>
+        <div><span>Подпис</span><i></i></div>
+    </footer>
+</div>
+</body>
+</html>
