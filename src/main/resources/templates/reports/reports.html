@@ -21,7 +21,7 @@
                 <h1 class="page-title-blue">Справки</h1>
                 <button type="submit" form="reportFilterForm"
                         formaction="/reports/export" formmethod="post"
-                        class="btn-new-order">Експорт в Excel</button>
+                        class="btn-new-order" id="exportReportsButton">Експорт в Excel</button>
             </div>
 
 
@@ -779,6 +779,47 @@
         </section>
     </div>
 </div>
+
+<script>
+    document.getElementById('reportFilterForm').addEventListener('submit', async function (event) {
+        const button = event.submitter;
+        if (!button || button.id !== 'exportReportsButton') {
+            return;
+        }
+
+        event.preventDefault();
+
+        button.disabled = true;
+        button.textContent = 'Подготвяне...';
+
+        try {
+            const response = await fetch(button.formAction, {
+                method: button.formMethod || 'POST',
+                body: new FormData(this)
+            });
+
+            if (!response.ok) {
+                throw new Error('Възникна грешка при експорта.');
+            }
+
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'reports.xlsx';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(url);
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            button.dataset.exporting = 'false';
+            button.disabled = false;
+            button.textContent = 'Експорт в Excel';
+        }
+    });
+</script>
 
 <script th:src="@{/js/report-filters.js}"></script>
 <script th:src="@{/js/report-table-resize.js}"></script>
